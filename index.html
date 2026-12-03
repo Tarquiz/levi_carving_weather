@@ -119,7 +119,7 @@ const API = "https://api.open-meteo.com/v1/forecast?" + new URLSearchParams({
   latitude: VILLAGE.lat, longitude: VILLAGE.lon, elevation: VILLAGE.ele,
   hourly: ["temperature_2m", "snowfall", "rain", "visibility", "wind_speed_10m", "wind_direction_10m", "weather_code", "is_day",
     ...LEVELS.flatMap(p => ["temperature", "wind_speed", "wind_direction", "geopotential_height", "cloud_cover"].map(v => `${v}_${p}hPa`))].join(","),
-  wind_speed_unit: "ms", timezone: "Europe/Helsinki", forecast_days: 3, past_days: 1
+  wind_speed_unit: "ms", timezone: "Europe/Helsinki", forecast_days: 3, past_days: 14
 });
 
 const $ = id => document.getElementById(id);
@@ -164,7 +164,10 @@ function cloudBase(pts) {
 // ---- Carvability 1–100 ----
 // Perusteet: kanttipito on parhaimmillaan kovalla, juuri tampatulla rinteellä noin −12…−4 °C pakkasessa.
 // Lähellä nollaa lumi pehmenee sohjoksi, kovalla pakkasella (alle −15 °C) lumi on "hiekkaa" ja pito heikkenee.
-// Yöllä satanut lumi tampataan rinteeseen (muutama cm = paras pito), päivän aikana satava irtolumi taas haittaa.
+// Lumi: ilman uutta lunta tampattu rinne on täysien pisteiden arvoinen. Jos edellisen vuorokauden aikana on satanut
+// 3 cm tai enemmän, pinta on tampattunakin pehmeä ja kantti uppoaa (10 cm = selvä pudotus). Seuraavana päivänä lumi
+// on jo kovettunut, eikä se enää vaikuta. Vasta kun lunta ei ole tullut 7 päivään, rinne alkaa jäätyä.
+// Päivän aikana satava irtolumi haittaa aina.
 // Paras hetki on aamulla heti tampatulla rinteellä; iltapäivällä rinne on ajettu kumpareille.
 // Siksi kellonaika on kerroin koko pisteille: hyväkään sää ei pelasta puhki laskettua rinnettä.
 // Suojasää tai vesisade, jota seuraa pakkanen, tekee rinteestä jäisen.
@@ -180,22 +183,26 @@ const sum = (a, i0, i1) => a.slice(Math.max(0, i0), i1 + 1).reduce((s, x) => s +
 function carvability(h, i, hr, top, vil, cloud) {
   const T = ok(top.t) && ok(vil.t) ? (top.t + vil.t) / 2 : vil.t;           // rinteen keskilämpötila
   const open = i - (hr - HOURS[0]);                                        // hissien aukeamistunti
-  const night = sum(h.snowfall, open - 15, open - 1);                      // lumi edellisillasta aamuun (cm)
+  const fresh = sum(h.snowfall, open - 24, open - 1);                      // lumi edellisen vuorokauden aikana (cm)
+  let dry = 0;                                                             // montako vuorokautta ilman lunta (≥ 1 cm/vrk)
+  while (open - 24 * (dry + 1) >= 0 && sum(h.snowfall, open - 24 * (dry + 1), open - 24 * dry - 1) < 1) dry++;
+  if (open - 24 * (dry + 1) < 0) dry = Math.max(dry, 14);                  // ei lunta koko haetulla jaksolla
   const day = sum(h.snowfall, open, i);                                    // päivän aikana satanut (cm)
   const rainNow = sum(h.rain, i - 1, i), rain24 = sum(h.rain, i - 24, i);
   const max24 = Math.max(...h.temperature_2m.slice(Math.max(0, i - 24), i + 1).filter(ok));
   const sT = lerp(T, [[-30, 20], [-22, 45], [-15, 80], [-12, 95], [-8, 100], [-4, 95], [-2, 70], [0, 35], [2, 15], [5, 5]]);
-  const sS = lerp(night, [[0, 82], [1, 95], [3, 100], [6, 92], [10, 75], [20, 50], [35, 35]]) - Math.min(45, day * 6);
+  const fFresh = lerp(fresh, [[3, 1], [5, .88], [10, .65], [20, .5], [30, .4]]); // pehmeä pinta: kerroin koko pisteille
+  const sS = lerp(dry, [[7, 100], [10, 90], [14, 78]]) - Math.min(45, day * 6);
   const fH = lerp(hr, [[9, 1], [10, .96], [11, .91], [12, .85], [13, .79], [14, .73], [15, .67], [16, .61], [17, .56], [18, .5]]), sH = fH * 100;
   const vis = h.visibility[i];                                             // metriä
   const inCloud = ok(cloud) && cloud < SUMMIT_ELE;                         // huippu pilven sisällä
   let sV = ok(vis) ? lerp(vis, [[100, 5], [300, 20], [1000, 50], [2000, 70], [5000, 90], [10000, 100]]) : 85;
   if (inCloud) sV = Math.min(sV, 45);
-  let score = (0.5 * sT + 0.3 * sS + 0.2 * sV) * fH;
+  let score = (0.5 * sT + 0.3 * sS + 0.2 * sV) * fH * fFresh;
   const icy = (max24 > 0.5 || rain24 > 0.3) && ok(T) && T < -1;
   if (icy) score *= 0.6;
   if (rainNow > 0.1) score *= 0.5;
-  return {score: Math.max(1, Math.min(100, Math.round(score))), T, night, day, icy, rainNow, vis, inCloud, sT, sS, sH, sV};
+  return {score: Math.max(1, Math.min(100, Math.round(score))), T, fresh, dry, day, icy, rainNow, vis, inCloud, sT, sS, sH, sV, fFresh};
 }
 
 const CV_LABELS = [
@@ -226,7 +233,8 @@ function drawGauge(c) {
   const [, txt, col] = cvLabel(c.score);
   $("cvLabel").textContent = txt;
   $("cvLabel").style.color = col;
-  const snow = c.night >= 0.5 ? `${n(c.night)} cm yöllä` : "ei yölunta";
+  const snow = c.fresh >= 3 ? `${n(c.fresh)} cm eilen, pehmeä` : c.fresh >= 0.5 ? `${n(c.fresh)} cm eilen`
+    : c.dry >= 7 ? `ei lunta ${c.dry >= 14 ? "yli 2 vk" : c.dry + " pv"}` : "kova pohja";
   const see = c.inCloud && !(c.vis < 1000) ? "huippu pilvessä" : !ok(c.vis) ? "näkyvyys ?" : c.vis >= 10000 ? "kirkas näkyvyys"
     : c.vis >= 1000 ? `näkyvyys ${(c.vis / 1000).toFixed(c.vis < 5000 ? 1 : 0).replace(".", ",")} km` : `näkyvyys ${Math.round(c.vis / 50) * 50} m`;
   const time = c.sH >= 95 ? "tuore tamppaus" : c.sH >= 80 ? "rinne kulunut" : c.sH >= 62 ? "kumpareet tulossa" : "laskettu puhki";
