@@ -162,12 +162,13 @@ function cloudBase(pts) {
 }
 
 // ---- Carvability 1–100 ----
-// Perusteet: kanttipito on parhaimmillaan kovalla, juuri tampatulla rinteellä vähintään −8 °C pakkasessa.
-// Lähellä nollaa lumi pehmenee sohjoksi. Kovasta pakkasesta ei rangaista.
+// Lämpötila: kovasta pakkasesta ei rangaista. Jos edellisenä yönä on ollut pakkasta, rinne on yön jäljiltä kova,
+// ja vielä +1…+2 °C on täysien pisteiden keli. Vasta kun plussakeli jatkuu yön yli, 0 °C ja lämpimämpi alkaa rangaista.
 // Lumi: ilman uutta lunta tampattu rinne on täysien pisteiden arvoinen. Jos edellisen vuorokauden aikana on satanut
 // 3 cm tai enemmän, pinta on tampattunakin pehmeä ja kantti uppoaa (10 cm = selvä pudotus). Seuraavana päivänä lumi
 // on jo kovettunut, eikä se enää vaikuta. Vasta kun lunta ei ole tullut 7 päivään, rinne alkaa jäätyä.
-// Päivän aikana satava irtolumi haittaa aina.
+// Päivän aikana satava irtolumi haittaa aina. Kun on tullut uutta lunta (ja varsinkin lämpimällä), päivän kuluminen
+// rankaisee kovemmin, koska irto- ja pehmeä lumi kerääntyy rinteeseen kasoiksi.
 // Paras hetki on aamulla heti tampatulla rinteellä; iltapäivällä rinne on ajettu kumpareille.
 // Siksi kellonaika on kerroin koko pisteille: hyväkään sää ei pelasta puhki laskettua rinnettä.
 // Suojasää tai vesisade, jota seuraa pakkanen, tekee rinteestä jäisen.
@@ -190,19 +191,25 @@ function carvability(h, i, hr, top, vil, cloud) {
   const day = sum(h.snowfall, open, i);                                    // päivän aikana satanut (cm)
   const rainNow = sum(h.rain, i - 1, i), rain24 = sum(h.rain, i - 24, i);
   const max24 = Math.max(...h.temperature_2m.slice(Math.max(0, i - 24), i + 1).filter(ok));
-  const sT = lerp(T, [[-8, 100], [-4, 95], [-2, 70], [0, 35], [2, 15], [5, 5]]);
+  const nightMin = Math.min(...h.temperature_2m.slice(Math.max(0, open - 11), open).filter(ok)); // klo 22–08
+  const frostNight = nightMin <= -1;
+  const sT = frostNight ? lerp(T, [[2, 100], [3, 85], [5, 60], [8, 35]])     // yö jäädytti rinteen
+                        : lerp(T, [[-2, 100], [0, 80], [2, 55], [4, 35], [6, 20]]); // plussakeli jatkunut yön yli
   const fFresh = lerp(fresh, [[3, 1], [5, .88], [10, .65], [20, .5], [30, .4]]); // pehmeä pinta: kerroin koko pisteille
   const sS = lerp(dry, [[7, 100], [10, 90], [14, 78]]) - Math.min(45, day * 6);
-  const fH = lerp(hr, [[9, 1], [10, .96], [11, .91], [12, .85], [13, .79], [14, .73], [15, .67], [16, .61], [17, .56], [18, .5]]), sH = fH * 100;
+  const loose = fresh + day, warm = lerp(T, [[-8, 0], [-1, 1]]);
+  const soft = lerp(loose, [[1, 0], [3, .5], [10, 1]]) * (.5 + .5 * warm);   // 0 = kova rinne, 1 = paljon pehmeää irtolunta
+  const fH = lerp(hr, [[9, 1], [10, .96], [11, .91], [12, .85], [13, .79], [14, .73], [15, .67], [16, .61], [17, .56], [18, .5]]) ** (1 + soft);
+  const sH = fH * 100;
   const vis = h.visibility[i];                                             // metriä
   const inCloud = ok(cloud) && cloud < SUMMIT_ELE;                         // huippu pilven sisällä
   let sV = ok(vis) ? lerp(vis, [[100, 5], [300, 20], [1000, 50], [2000, 70], [5000, 90], [10000, 100]]) : 85;
   if (inCloud) sV = Math.min(sV, 45);
   let score = (0.5 * sT + 0.3 * sS + 0.2 * sV) * fH * fFresh;
-  const icy = (max24 > 0.5 || rain24 > 0.3) && ok(T) && T < -1;
+  const icy = (max24 > 2 || rain24 > 0.3) && ok(T) && T < -1;               // selvä suojasää ja sen jälkeen pakkanen
   if (icy) score *= 0.6;
   if (rainNow > 0.1) score *= 0.5;
-  return {score: Math.max(1, Math.min(100, Math.round(score))), T, fresh, dry, day, icy, rainNow, vis, inCloud, sT, sS, sH, sV, fFresh};
+  return {score: Math.max(1, Math.min(100, Math.round(score))), T, fresh, dry, day, icy, rainNow, vis, inCloud, sT, sS, sH, sV, fFresh, frostNight, soft};
 }
 
 const CV_LABELS = [
