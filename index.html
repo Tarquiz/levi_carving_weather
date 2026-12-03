@@ -162,8 +162,8 @@ function cloudBase(pts) {
 }
 
 // ---- Carvability 1–100 ----
-// Perusteet: kanttipito on parhaimmillaan kovalla, juuri tampatulla rinteellä noin −12…−4 °C pakkasessa.
-// Lähellä nollaa lumi pehmenee sohjoksi, kovalla pakkasella (alle −15 °C) lumi on "hiekkaa" ja pito heikkenee.
+// Perusteet: kanttipito on parhaimmillaan kovalla, juuri tampatulla rinteellä vähintään −8 °C pakkasessa.
+// Lähellä nollaa lumi pehmenee sohjoksi. Kovasta pakkasesta ei rangaista.
 // Lumi: ilman uutta lunta tampattu rinne on täysien pisteiden arvoinen. Jos edellisen vuorokauden aikana on satanut
 // 3 cm tai enemmän, pinta on tampattunakin pehmeä ja kantti uppoaa (10 cm = selvä pudotus). Seuraavana päivänä lumi
 // on jo kovettunut, eikä se enää vaikuta. Vasta kun lunta ei ole tullut 7 päivään, rinne alkaa jäätyä.
@@ -190,7 +190,7 @@ function carvability(h, i, hr, top, vil, cloud) {
   const day = sum(h.snowfall, open, i);                                    // päivän aikana satanut (cm)
   const rainNow = sum(h.rain, i - 1, i), rain24 = sum(h.rain, i - 24, i);
   const max24 = Math.max(...h.temperature_2m.slice(Math.max(0, i - 24), i + 1).filter(ok));
-  const sT = lerp(T, [[-30, 20], [-22, 45], [-15, 80], [-12, 95], [-8, 100], [-4, 95], [-2, 70], [0, 35], [2, 15], [5, 5]]);
+  const sT = lerp(T, [[-8, 100], [-4, 95], [-2, 70], [0, 35], [2, 15], [5, 5]]);
   const fFresh = lerp(fresh, [[3, 1], [5, .88], [10, .65], [20, .5], [30, .4]]); // pehmeä pinta: kerroin koko pisteille
   const sS = lerp(dry, [[7, 100], [10, 90], [14, 78]]) - Math.min(45, day * 6);
   const fH = lerp(hr, [[9, 1], [10, .96], [11, .91], [12, .85], [13, .79], [14, .73], [15, .67], [16, .61], [17, .56], [18, .5]]), sH = fH * 100;
