@@ -42,24 +42,23 @@ a{color:var(--link)}
 footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
 /* Carvability-mittari */
 /* Korkeus pysyy samana tekstin pituudesta riippumatta: otsikolle varataan aina kaksi riviä,
-   ja tekijärivi on yksi vieritettävä rivi koko laatikon levyisenä, joten sivu ei pompi. */
+   ja tekijöille kiinteä kolmen rivin ja kahden sarakkeen ruudukko (enintään viisi tietoa), joten sivu ei pompi. */
 #carve{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:14px;background:var(--card);border-radius:14px;padding:8px 14px 8px 8px;margin:8px 0 4px}
 #gauge{width:150px;height:auto}
 @media (max-width:600px){#gauge{width:118px}}
 #gauge .needle{transform-origin:100px 100px;transition:transform .6s cubic-bezier(.3,1.6,.5,1)}
 #gauge .num{font:600 40px "Barlow Condensed",system-ui,sans-serif;fill:var(--ink)}
-.cv-t{font-size:.85rem;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
+.cv-t{font-size:.85rem;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cv-l{font-size:1.45rem;font-weight:600;line-height:1.1;height:2.2em;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;align-content:center}
-.cv-f{grid-column:1/-1;display:flex;gap:12px;margin-top:4px;padding-left:6px;font-size:.95rem;line-height:1.5;color:var(--mut);white-space:nowrap;overflow-x:auto;scrollbar-width:none;
-  -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 24px),transparent)}
-.cv-f::-webkit-scrollbar{display:none}
-.cv-f span{flex:none}
+.cv-f{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1.5em;height:4.5em;gap:0 12px;margin-top:6px;padding-left:6px;font-size:.95rem;line-height:1.5;color:var(--mut);white-space:nowrap}
+.cv-f>span{overflow:hidden;text-overflow:ellipsis}
+#carve.closed .cv-t{color:var(--ink);font-weight:600}
 .cv-f b{font-weight:500;color:var(--ink)}
 .vis{display:inline-flex;gap:2px;margin-right:5px;vertical-align:1px}
 .vis i{width:5px;height:11px;border-radius:1px;background:var(--sel)}
 /* Isot näytöt: sää ja kamerat vierekkäin, kaikki mahtuu ruutuun ilman vieritystä */
 @media (min-width:1100px) and (min-height:600px){
-  main{--sh:calc(100vh - 380px);max-width:none;height:100vh;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr auto;column-gap:32px;padding:10px 24px}
+  main{--sh:calc(100vh - 430px);max-width:none;height:100vh;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr auto;column-gap:32px;padding:10px 24px}
   header{grid-column:1/-1}
   .wx{width:calc(var(--sh) * 720 / 770);min-width:420px}
   #scene{height:var(--sh)}
@@ -77,7 +76,7 @@ footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
 <div class="wx">
 <div id="carve" aria-live="polite">
   <svg id="gauge" viewBox="0 0 200 118" role="img" aria-label="Carvability-mittari"></svg>
-  <div><div class="cv-t">Carvability</div><div class="cv-l" id="cvLabel">–</div></div>
+  <div><div class="cv-t" id="cvTitle">Carvability</div><div class="cv-l" id="cvLabel">–</div></div>
   <div class="cv-f" id="cvFacts"></div>
 </div>
 <svg id="scene" viewBox="0 -30 720 770" role="img" aria-label="Levitunturin huipun ja kylän sää valitulla tunnilla"></svg>
@@ -236,8 +235,6 @@ const cvLabel = sc => CV_LABELS.find(([m]) => sc >= m);
 
 function drawGauge(c) {
   const g = $("gauge");
-  if (c.closed) return drawClosed(g, c);
-  g.style.opacity = "";
   if (!g.firstChild) {
     const pt = a => [100 + 80 * Math.cos(a * Math.PI / 180), 100 - 80 * Math.sin(a * Math.PI / 180)];
     const cols = ["#c63b43", "#e0582c", "#ec8a2c", "#e0b21b", "#7cbf3a", "#2fb36d"];
@@ -247,34 +244,39 @@ function drawGauge(c) {
     }).join("") + `<g class="needle"><path d="M97 100 L100 30 L103 100Z" fill="var(--ink)"/><circle cx="100" cy="100" r="8" fill="var(--ink)"/></g>
       <text class="num" x="100" y="80" text-anchor="middle">–</text>`;
   }
-  g.querySelector(".needle").style.transform = `rotate(${-90 + c.score * 1.8}deg)`;
-  g.querySelector(".num").textContent = c.score;
-  g.setAttribute("aria-label", `Carvability ${c.score}/100`);
-  const [, txt, col] = cvLabel(c.score);
+  // Rinteet kiinni: näytetään isona seuraavan aukeamisen (aamun) Carvability
+  const closed = c.closed, shown = closed ? c.next : c;
+  $("cvTitle").textContent = !closed ? "Carvability" : `${c.nextToday ? "Tänään" : "Huomenna"} klo ${OPENS}`;
+  $("carve").classList.toggle("closed", !!closed);
+  if (!shown) {   // ei ennustetta seuraavalle aamulle (viimeisen päivän ilta)
+    g.querySelector(".needle").style.transform = "rotate(-90deg)";
+    g.querySelector(".num").textContent = "–";
+    $("cvLabel").textContent = "Rinteet kiinni 💤";
+    $("cvLabel").style.color = "var(--mut)";
+    $("cvFacts").innerHTML = `<span>🕘 <b>aukeavat klo ${OPENS}</b></span>`;
+    return;
+  }
+  g.querySelector(".needle").style.transform = `rotate(${-90 + shown.score * 1.8}deg)`;
+  g.querySelector(".num").textContent = shown.score;
+  g.setAttribute("aria-label", `Carvability ${shown.score}/100${closed ? ", seuraavan aamun ennuste" : ""}`);
+  const [, txt, col] = cvLabel(shown.score);
   $("cvLabel").textContent = txt;
   $("cvLabel").style.color = col;
-  const snow = c.fresh >= 3 ? `${n(c.fresh)} cm eilen, pehmeä` : c.fresh >= 0.5 ? `${n(c.fresh)} cm eilen`
-    : c.dry >= 7 ? `ei lunta ${c.dry >= 14 ? "yli 2 vk" : c.dry + " pv"}` : "kova pohja";
-  // Näkyvyys neljän palkin mittarina: Hyvä = 4 palkkia, Sumu = 1
-  const vl = VIS_LEVELS[c.visLvl];
-  const see = !vl ? "näkyvyys ?" : `<span class="vis" aria-hidden="true">${VIS_LEVELS.map((_, k) =>
-      `<i${k >= c.visLvl ? ` style="background:${vl.col}"` : ""}></i>`).reverse().join("")}</span>${vl.name}${c.inCloud && c.visLvl === 2 ? ", huippu pilvessä" : ""}`;
-  const time = c.sH >= 95 ? "tuore tamppaus" : c.sH >= 80 ? "rinne kulunut" : c.sH >= 62 ? "kumpareet tulossa" : "laskettu puhki";
-  $("cvFacts").innerHTML = `<span>🌡️ <b>${n(c.T)} °C</b></span><span>❄️ <b>${snow}</b>${c.day >= 0.5 ? ` + ${n(c.day)} cm päivällä` : ""}</span><span>👁️ <b>${see}</b></span><span>🕘 <b>${time}</b></span>` +
-    (c.icy ? `<span>🧊 <b>jäätävä riski</b></span>` : "") + (c.rainNow > 0.1 ? `<span>🌧️ <b>vesisade</b></span>` : "");
+  $("cvFacts").innerHTML = facts(shown, closed);
 }
 
-// Rinteet kiinni: mittari himmennetään ja näytetään seuraavan aamun ennuste
-function drawClosed(g, c) {
-  if (!g.firstChild) drawGauge({...c, closed: false, score: 0});
-  g.style.opacity = ".35";
-  g.querySelector(".needle").style.transform = "rotate(-90deg)";
-  g.querySelector(".num").textContent = "–";
-  g.setAttribute("aria-label", "Carvability: rinteet kiinni");
-  $("cvLabel").textContent = "Rinteet kiinni 💤";
-  $("cvLabel").style.color = "var(--mut)";
-  $("cvFacts").innerHTML = `<span>🕘 <b>aukeavat klo ${OPENS}</b></span>` +
-    (c.next ? `<span>⏭️ ${c.next.label}: <b>${c.next.score}</b> · ${cvLabel(c.next.score)[1]}</span>` : "");
+// Tekijärivi: enintään viisi lyhyttä tietoa, jotka mahtuvat kahteen sarakkeeseen ilman vieritystä
+function facts(c, closed) {
+  const snow = (c.fresh >= 0.5 ? `${n(c.fresh)} cm eilen` : c.dry >= 7 ? `ei lunta ${c.dry >= 14 ? "2+ vk" : c.dry + " pv"}` : "kova pohja")
+    + (c.day >= 0.5 ? ` + ${n(c.day)} tänään` : c.fresh >= 3 ? ", pehmeä" : "");
+  const vl = VIS_LEVELS[c.visLvl];   // näkyvyys neljän palkin mittarina: Hyvä = 4 palkkia, Sumu = 1
+  const see = !vl ? "ei tietoa" : `<span class="vis" aria-hidden="true">${VIS_LEVELS.map((_, k) =>
+      `<i${k >= c.visLvl ? ` style="background:${vl.col}"` : ""}></i>`).reverse().join("")}</span>${vl.name}${c.inCloud && c.visLvl === 2 ? ", pilvessä" : ""}`;
+  const time = closed ? "💤 <b>rinteet nyt kiinni</b>"
+    : "🕘 <b>" + (c.sH >= 95 ? "tuore tamppaus" : c.sH >= 80 ? "rinne kulunut" : c.sH >= 62 ? "kumpareet tulossa" : "laskettu puhki") + "</b>";
+  const warn = [c.rainNow > 0.1 && "vesisade", c.icy && "jäätävä riski"].filter(Boolean).join(", ");
+  return `<span>🌡️ <b>${n(c.T)} °C</b></span><span>❄️ <b>${snow}</b></span><span>👁️ <b>${see}</b></span><span>${time}</span>` +
+    (warn ? `<span>${c.rainNow > 0.1 ? "🌧️" : "🧊"} <b>${warn}</b></span>` : "");
 }
 
 // ---- Piirtäminen ----
@@ -431,7 +433,7 @@ async function load() {
     entries.forEach((e, k) => {
       if (!e.cv.closed) return;
       const nx = entries.slice(k + 1).find(x => x.hr === LIFTS[0]);
-      if (nx) e.cv.next = {score: nx.cv.score, label: nx.t.slice(0, 10) === e.t.slice(0, 10) ? "aamun ennuste" : "huomisaamun ennuste"};
+      if (nx) { e.cv.next = nx.cv; e.cv.nextToday = nx.t.slice(0, 10) === e.t.slice(0, 10); }
     });
     // Aikajana: jokainen päivä on oma lohkonsa, jonka leveys on tuntien määrä × CELL
     const days = [];
