@@ -107,7 +107,8 @@ Huipun sää ja pilvien alaraja on laskettu ilmakehän painepinnoilta, ja todell
 // ---- ASETUKSET ----
 const VILLAGE = {lat: 67.805, lon: 24.802, ele: 206};
 const SUMMIT_ELE = 531;
-const LIFTS = [9, 18];   // rinteiden aukioloaika: Carvability lasketaan vain näille tunneille
+const LIFTS = [9, 18];   // rinteiden aukiolotunnit: Carvability lasketaan vain näille tunneille (klo 9 = aukeamistunti)
+const OPENS = "9.30";    // rinteiden aukeamisaika tekstinä
 const CAMS = [           // id on YouTube-osoitteen v=-osa
   {name: "Levi West", id: "jQrqWYe5Cn4"},
   {name: "Eturinne – Glacier Express", id: "Wr9b5aYA4mI"},
@@ -272,7 +273,7 @@ function drawClosed(g, c) {
   g.setAttribute("aria-label", "Carvability: rinteet kiinni");
   $("cvLabel").textContent = "Rinteet kiinni 💤";
   $("cvLabel").style.color = "var(--mut)";
-  $("cvFacts").innerHTML = `<span>🕘 <b>aukeavat klo ${LIFTS[0]}</b></span>` +
+  $("cvFacts").innerHTML = `<span>🕘 <b>aukeavat klo ${OPENS}</b></span>` +
     (c.next ? `<span>⏭️ ${c.next.label}: <b>${c.next.score}</b> · ${cvLabel(c.next.score)[1]}</span>` : "");
 }
 
