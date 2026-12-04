@@ -72,7 +72,7 @@ footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
 </head>
 <body>
 <main>
-<header><h1>Levitunturi</h1><div class="sub">Huippu ja kylä · klo 9–18</div></header>
+<header><h1>Levitunturi</h1><div class="sub">Huippu ja kylä · ympäri vuorokauden</div></header>
 
 <div class="wx">
 <div id="carve" aria-live="polite">
@@ -107,7 +107,7 @@ Huipun sää ja pilvien alaraja on laskettu ilmakehän painepinnoilta, ja todell
 // ---- ASETUKSET ----
 const VILLAGE = {lat: 67.805, lon: 24.802, ele: 206};
 const SUMMIT_ELE = 531;
-const HOURS = [9, 18];   // näytettävät tunnit (tänään + kaksi seuraavaa päivää)
+const LIFTS = [9, 18];   // rinteiden aukioloaika: Carvability lasketaan vain näille tunneille
 const CAMS = [           // id on YouTube-osoitteen v=-osa
   {name: "Levi West", id: "jQrqWYe5Cn4"},
   {name: "Eturinne – Glacier Express", id: "Wr9b5aYA4mI"},
@@ -192,7 +192,7 @@ const sum = (a, i0, i1) => a.slice(Math.max(0, i0), i1 + 1).reduce((s, x) => s +
 
 function carvability(h, i, hr, top, vil, cloud) {
   const T = ok(top.t) && ok(vil.t) ? (top.t + vil.t) / 2 : vil.t;           // rinteen keskilämpötila
-  const open = i - (hr - HOURS[0]);                                        // hissien aukeamistunti
+  const open = i - (hr - LIFTS[0]);                                        // hissien aukeamistunti
   const fresh = sum(h.snowfall, open - 24, open - 1);                      // lumi edellisen vuorokauden aikana (cm)
   let dry = 0;                                                             // montako vuorokautta ilman lunta (≥ 1 cm/vrk)
   while (open - 24 * (dry + 1) >= 0 && sum(h.snowfall, open - 24 * (dry + 1), open - 24 * dry - 1) < 1) dry++;
@@ -235,6 +235,8 @@ const cvLabel = sc => CV_LABELS.find(([m]) => sc >= m);
 
 function drawGauge(c) {
   const g = $("gauge");
+  if (c.closed) return drawClosed(g, c);
+  g.style.opacity = "";
   if (!g.firstChild) {
     const pt = a => [100 + 80 * Math.cos(a * Math.PI / 180), 100 - 80 * Math.sin(a * Math.PI / 180)];
     const cols = ["#c63b43", "#e0582c", "#ec8a2c", "#e0b21b", "#7cbf3a", "#2fb36d"];
@@ -259,6 +261,19 @@ function drawGauge(c) {
   const time = c.sH >= 95 ? "tuore tamppaus" : c.sH >= 80 ? "rinne kulunut" : c.sH >= 62 ? "kumpareet tulossa" : "laskettu puhki";
   $("cvFacts").innerHTML = `<span>🌡️ <b>${n(c.T)} °C</b></span><span>❄️ <b>${snow}</b>${c.day >= 0.5 ? ` + ${n(c.day)} cm päivällä` : ""}</span><span>👁️ <b>${see}</b></span><span>🕘 <b>${time}</b></span>` +
     (c.icy ? `<span>🧊 <b>jäätävä riski</b></span>` : "") + (c.rainNow > 0.1 ? `<span>🌧️ <b>vesisade</b></span>` : "");
+}
+
+// Rinteet kiinni: mittari himmennetään ja näytetään seuraavan aamun ennuste
+function drawClosed(g, c) {
+  if (!g.firstChild) drawGauge({...c, closed: false, score: 0});
+  g.style.opacity = ".35";
+  g.querySelector(".needle").style.transform = "rotate(-90deg)";
+  g.querySelector(".num").textContent = "–";
+  g.setAttribute("aria-label", "Carvability: rinteet kiinni");
+  $("cvLabel").textContent = "Rinteet kiinni 💤";
+  $("cvLabel").style.color = "var(--mut)";
+  $("cvFacts").innerHTML = `<span>🕘 <b>aukeavat klo ${LIFTS[0]}</b></span>` +
+    (c.next ? `<span>⏭️ ${c.next.label}: <b>${c.next.score}</b> · ${cvLabel(c.next.score)[1]}</span>` : "");
 }
 
 // ---- Piirtäminen ----
@@ -404,11 +419,18 @@ async function load() {
     const today = helsinkiNow().slice(0, 10);
     h.time.forEach((t, i) => {
       const hr = +t.slice(11, 13);
-      if (hr < HOURS[0] || hr > HOURS[1] || t.slice(0, 10) < today) return; // eilinen haetaan vain lumi- ja sadesummia varten
+      if (t.slice(0, 10) < today) return; // menneet päivät haetaan vain lumi- ja sadesummia varten
       const pts = levels(h, i), top = summit(pts), vil = {t: h.temperature_2m[i], s: h.wind_speed_10m[i], d: h.wind_direction_10m[i]};
       entries.push({t, hr, date: new Date(t.slice(0, 10) + "T12:00"), code: h.weather_code[i], day: h.is_day[i] === 1,
         top, vil, cloud: cloudBase(pts), cv: null});
-      entries.at(-1).cv = carvability(h, i, hr, top, vil, entries.at(-1).cloud);
+      entries.at(-1).cv = hr < LIFTS[0] || hr > LIFTS[1] ? {closed: true}
+        : carvability(h, i, hr, top, vil, entries.at(-1).cloud);
+    });
+    // Suljetuille tunneille liitetään seuraavan aukeamisen (klo 9) Carvability
+    entries.forEach((e, k) => {
+      if (!e.cv.closed) return;
+      const nx = entries.slice(k + 1).find(x => x.hr === LIFTS[0]);
+      if (nx) e.cv.next = {score: nx.cv.score, label: nx.t.slice(0, 10) === e.t.slice(0, 10) ? "aamun ennuste" : "huomisaamun ennuste"};
     });
     // Aikajana: jokainen päivä on oma lohkonsa, jonka leveys on tuntien määrä × CELL
     const days = [];
