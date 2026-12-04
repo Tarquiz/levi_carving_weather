@@ -55,6 +55,8 @@ footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
 .cv-f::-webkit-scrollbar{display:none}
 .cv-f span{flex:none}
 .cv-f b{font-weight:500;color:var(--ink)}
+.vis{display:inline-flex;gap:2px;margin-right:5px;vertical-align:1px}
+.vis i{width:5px;height:11px;border-radius:1px;background:var(--sel)}
 /* Isot näytöt: sää ja kamerat vierekkäin, kaikki mahtuu ruutuun ilman vieritystä */
 @media (min-width:1100px) and (min-height:600px){
   main{--sh:calc(100vh - 380px);max-width:none;height:100vh;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr auto;column-gap:32px;padding:10px 24px}
@@ -173,6 +175,13 @@ function cloudBase(pts) {
 // Siksi kellonaika on kerroin koko pisteille: hyväkään sää ei pelasta puhki laskettua rinnettä.
 // Suojasää tai vesisade, jota seuraa pakkanen, tekee rinteestä jäisen.
 // Näkyvyys: sumussa, lumisateessa tai pilven sisällä (tasainen valo) rinteen muotoja ei näe, eikä kurveihin uskalla nojata.
+// Näkyvyys luokitellaan neljään tasoon; pilven sisällä oleva huippu on enintään "Huono".
+const VIS_LEVELS = [
+  {name: "Hyvä",        min: 5000, pts: 100, col: "#2fb36d"},
+  {name: "Kohtalainen", min: 1500, pts: 70,  col: "#e0b21b"},
+  {name: "Huono",       min: 400,  pts: 40,  col: "#ec8a2c"},
+  {name: "Sumu",        min: 0,    pts: 10,  col: "#c63b43"}
+];
 const lerp = (x, pts) => { // paloittain lineaarinen käyrä [[x, y], ...]
   if (x <= pts[0][0]) return pts[0][1];
   for (let k = 1; k < pts.length; k++) if (x <= pts[k][0]) {
@@ -203,13 +212,14 @@ function carvability(h, i, hr, top, vil, cloud) {
   const sH = fH * 100;
   const vis = h.visibility[i];                                             // metriä
   const inCloud = ok(cloud) && cloud < SUMMIT_ELE;                         // huippu pilven sisällä
-  let sV = ok(vis) ? lerp(vis, [[100, 5], [300, 20], [1000, 50], [2000, 70], [5000, 90], [10000, 100]]) : 85;
-  if (inCloud) sV = Math.min(sV, 45);
+  let visLvl = ok(vis) ? VIS_LEVELS.findIndex(l => vis >= l.min) : -1;   // -1 = ei tietoa
+  if (inCloud) visLvl = Math.max(visLvl, 2);
+  const sV = visLvl < 0 ? 85 : VIS_LEVELS[visLvl].pts;
   let score = (0.5 * sT + 0.3 * sS + 0.2 * sV) * fH * fFresh;
   const icy = (max24 > 2 || rain24 > 0.3) && ok(T) && T < -1;               // selvä suojasää ja sen jälkeen pakkanen
   if (icy) score *= 0.6;
   if (rainNow > 0.1) score *= 0.5;
-  return {score: Math.max(1, Math.min(100, Math.round(score))), T, fresh, dry, day, icy, rainNow, vis, inCloud, sT, sS, sH, sV, fFresh, frostNight, soft};
+  return {score: Math.max(1, Math.min(100, Math.round(score))), T, fresh, dry, day, icy, rainNow, vis, visLvl, inCloud, sT, sS, sH, sV, fFresh, frostNight, soft};
 }
 
 const CV_LABELS = [
@@ -242,8 +252,10 @@ function drawGauge(c) {
   $("cvLabel").style.color = col;
   const snow = c.fresh >= 3 ? `${n(c.fresh)} cm eilen, pehmeä` : c.fresh >= 0.5 ? `${n(c.fresh)} cm eilen`
     : c.dry >= 7 ? `ei lunta ${c.dry >= 14 ? "yli 2 vk" : c.dry + " pv"}` : "kova pohja";
-  const see = c.inCloud && !(c.vis < 1000) ? "huippu pilvessä" : !ok(c.vis) ? "näkyvyys ?" : c.vis >= 10000 ? "kirkas näkyvyys"
-    : c.vis >= 1000 ? `näkyvyys ${(c.vis / 1000).toFixed(c.vis < 5000 ? 1 : 0).replace(".", ",")} km` : `näkyvyys ${Math.round(c.vis / 50) * 50} m`;
+  // Näkyvyys neljän palkin mittarina: Hyvä = 4 palkkia, Sumu = 1
+  const vl = VIS_LEVELS[c.visLvl];
+  const see = !vl ? "näkyvyys ?" : `<span class="vis" aria-hidden="true">${VIS_LEVELS.map((_, k) =>
+      `<i${k >= c.visLvl ? ` style="background:${vl.col}"` : ""}></i>`).reverse().join("")}</span>${vl.name}${c.inCloud && c.visLvl === 2 ? ", huippu pilvessä" : ""}`;
   const time = c.sH >= 95 ? "tuore tamppaus" : c.sH >= 80 ? "rinne kulunut" : c.sH >= 62 ? "kumpareet tulossa" : "laskettu puhki";
   $("cvFacts").innerHTML = `<span>🌡️ <b>${n(c.T)} °C</b></span><span>❄️ <b>${snow}</b>${c.day >= 0.5 ? ` + ${n(c.day)} cm päivällä` : ""}</span><span>👁️ <b>${see}</b></span><span>🕘 <b>${time}</b></span>` +
     (c.icy ? `<span>🧊 <b>jäätävä riski</b></span>` : "") + (c.rainNow > 0.1 ? `<span>🌧️ <b>vesisade</b></span>` : "");
