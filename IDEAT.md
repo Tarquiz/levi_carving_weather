@@ -35,6 +35,13 @@ Sivulle interaktiivinen 3D-malli Levitunturista, jota voi pyöritellä ja zoomat
 - Toteutus esimerkiksi three.js-kirjastolla (WebGL). Lisäksi voisi näyttää kameroiden paikat tai sääaseman/huipun tuulen nuolena mallissa.
 - Mietittävää: puhelimen suorituskyky (maastoverkon tarkkuus, latautuvan datan koko), avautuuko malli omaan näkymäänsä vai upotetaanko sivulle, ja tarvitaanko pintaan väritys tai ilmakuva (esim. lumi valkoisena, metsänraja korkeuden mukaan) vai riittääkö pelkkä varjostettu maasto.
 
+### Rinnekohtainen Carvability: Levi West näyttää liian hyvää
+Havainto **4.12.2026 klo 17.04 (UTC+2)**: sivu näytti Carvabilityksi **52**, mutta Levi Westin rinteillä todellinen arvo oli lähempänä **30 tai alle**.
+- Nyt Carvability lasketaan yhdellä arvolla koko tunturille (kylän sää + huipun arvot interpoloituna 531 metriin), eikä se tunne rinteiden eroja.
+- Mahdollisia syitä Westin huonompaan keliin (tarkistettava): rinteet ovat lännen puolella ja alttiina länsi- ja luoteistuulille, jotka puhaltavat rinteen jäiseksi tai kasaavat lunta; illalla rinteet ovat ajettuja ja valaistuksen varassa (kaamos, tasainen valo); hoitorytmi ja tamppausajat voivat poiketa eturinteestä.
+- Korjausvaihtoehtoja: (1) rinne- tai aluekohtainen kerroin (esim. West, eturinne, South), (2) tuulen suunnan huomioiminen: tuuli rinteen suuntaan rankaisee enemmän (liittyy ideaan *Tuulen vaikutus Carvabilityyn*), (3) illan kulumisen rankaisu kovemmin kuin nyt (klo 17 kerroin on 0,56).
+- Mietittävää: näytetäänkö yksi arvo vai oma arvo per alue, ja kerätäänkö lisää omia havaintoja (aika, rinne, sivun arvo, oma arvio), jotta laskentaa voi kalibroida. Tämä havainto on ensimmäinen kalibrointipiste.
+
 ## Työn alla
 
 ## Tehty
