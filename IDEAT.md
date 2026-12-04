@@ -37,6 +37,7 @@ Sivulle interaktiivinen 3D-malli Levitunturista, jota voi pyöritellä ja zoomat
 
 ### Rinnekohtainen Carvability: Levi West näyttää liian hyvää
 Havainto **4.12.2026 klo 17.04 (UTC+2)**: sivu näytti Carvabilityksi **52**, mutta Levi Westin rinteillä todellinen arvo oli lähempänä **30 tai alle**.
+- Rinteen kunto havaintohetkellä: **erittäin jäinen** ja täynnä **todella kovia möykkyjä**, eli pinta oli hyvin epätasainen. Laskenta ei nyt tunnista tätä yhdistelmää: jäisyysrangaistus tulee vain suojasään tai vesisateen jälkeen, ja illan kuluminen on vain lievä kerroin.
 - Nyt Carvability lasketaan yhdellä arvolla koko tunturille (kylän sää + huipun arvot interpoloituna 531 metriin), eikä se tunne rinteiden eroja.
 - Mahdollisia syitä Westin huonompaan keliin (tarkistettava): rinteet ovat lännen puolella ja alttiina länsi- ja luoteistuulille, jotka puhaltavat rinteen jäiseksi tai kasaavat lunta; illalla rinteet ovat ajettuja ja valaistuksen varassa (kaamos, tasainen valo); hoitorytmi ja tamppausajat voivat poiketa eturinteestä.
 - Korjausvaihtoehtoja: (1) rinne- tai aluekohtainen kerroin (esim. West, eturinne, South), (2) tuulen suunnan huomioiminen: tuuli rinteen suuntaan rankaisee enemmän (liittyy ideaan *Tuulen vaikutus Carvabilityyn*), (3) illan kulumisen rankaisu kovemmin kuin nyt (klo 17 kerroin on 0,56).
