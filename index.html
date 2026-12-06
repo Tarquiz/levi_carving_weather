@@ -52,7 +52,11 @@ footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
 .cv-l{font-size:1.45rem;font-weight:600;line-height:1.1;height:2.2em;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;align-content:center}
 .cv-f{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1.5em;height:4.5em;gap:0 12px;margin-top:6px;padding-left:6px;font-size:.95rem;line-height:1.5;color:var(--mut);white-space:nowrap}
 .cv-f>span{overflow:hidden;text-overflow:ellipsis}
-#carve.closed .cv-t{color:var(--ink);font-weight:600}
+#carve.closed{outline:2px dashed var(--link);outline-offset:-2px;background:color-mix(in srgb,var(--link) 8%,var(--card))}
+#carve.closed .cv-t{color:var(--link);font-weight:600}
+#gauge .when rect{fill:none;stroke:var(--mut);stroke-width:1.5}#gauge .when text{font:600 14px system-ui,sans-serif;fill:var(--mut);letter-spacing:.06em}
+#carve.closed #gauge .when rect{fill:var(--link);stroke:none}#carve.closed #gauge .when text{fill:#fff}
+.cv-f .tr-full,.cv-f .tr-full b{color:#c63b43;font-weight:600}
 .cv-f b{font-weight:500;color:var(--ink)}
 .vis{display:inline-flex;gap:2px;margin-right:5px;vertical-align:1px}
 .vis i{width:5px;height:11px;border-radius:1px;background:var(--sel)}
@@ -75,7 +79,7 @@ footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
 
 <div class="wx">
 <div id="carve" aria-live="polite">
-  <svg id="gauge" viewBox="0 0 200 118" role="img" aria-label="Carvability-mittari"></svg>
+  <svg id="gauge" viewBox="0 0 200 138" role="img" aria-label="Carvability-mittari"></svg>
   <div><div class="cv-t" id="cvTitle">Carvability</div><div class="cv-l" id="cvLabel">–</div></div>
   <div class="cv-f" id="cvFacts"></div>
 </div>
@@ -207,15 +211,17 @@ function training(date, hr) {
   const sl = res?.slopes?.filter(s => s.active && s.days?.[date]);
   if (!sl?.length) return null;
   const m = hr * 60 + 30;   // tunnin puoliväli: klo 9 -tunti osuu 9.30 alkavaan vuoroon
-  let reserved = 0, open = 0; const where = [];
+  let reserved = 0, open = 0; const where = [], full = [], part = [];
   for (const s of sl) {
     const x = s.days[date].find(x => toMin(x.from) <= m && m < toMin(x.to));
     const lanes = x ? x.reserved + x.free + x.freeski : 0;   // suljettuja ratoja ei lasketa
     if (!lanes) continue;
     reserved += x.reserved; open += lanes;
     if (x.reserved) where.push(`${s.name} ${x.reserved}/${lanes}`);
+    if (x.reserved === lanes) full.push(s.name);                 // kaikki radat treeneillä: rinne kiinni muilta
+    else if (x.reserved) part.push(`${s.name} ${x.reserved}/${lanes}`);
   }
-  return {share: open ? reserved / open : 0, reserved, open, where};
+  return {share: open ? reserved / open : 0, reserved, open, where, full, part};
 }
 
 function carvability(h, i, hr, top, vil, cloud, tr) {
@@ -266,7 +272,7 @@ const CV_LABELS = [
 ];
 const cvLabel = sc => CV_LABELS.find(([m]) => sc >= m);
 
-function drawGauge(c) {
+function drawGauge(c, e) {
   const g = $("gauge");
   if (!g.firstChild) {
     const pt = a => [100 + 80 * Math.cos(a * Math.PI / 180), 100 - 80 * Math.sin(a * Math.PI / 180)];
@@ -275,11 +281,15 @@ function drawGauge(c) {
       const a0 = 180 - k * 30, a1 = a0 - 30 + 1, [x0, y0] = pt(a0), [x1, y1] = pt(a1);
       return `<path d="M${x0} ${y0} A80 80 0 0 1 ${x1} ${y1}" fill="none" stroke="${col}" stroke-width="18"/>`;
     }).join("") + `<g class="needle"><path d="M97 100 L100 30 L103 100Z" fill="var(--ink)"/><circle cx="100" cy="100" r="8" fill="var(--ink)"/></g>
-      <text class="num" x="100" y="80" text-anchor="middle">–</text>`;
+      <text class="num" x="100" y="80" text-anchor="middle">–</text>
+      <g class="when"><rect x="35" y="114" width="130" height="22" rx="11"/><text x="100" y="130" text-anchor="middle"></text></g>`;
   }
   // Rinteet kiinni: näytetään isona seuraavan aukeamisen (aamun) Carvability
   const closed = c.closed, shown = closed ? c.next : c;
-  $("cvTitle").textContent = !closed ? "Carvability" : `${c.nextToday ? "Tänään" : "Huomenna"} klo ${OPENS}`;
+  $("cvTitle").textContent = !closed ? "Carvability" : "💤 Rinteet kiinni · avauksen ennuste";
+  // Mittarin alla oleva merkki kertoo, mihin hetkeen lukema kuuluu: suljettuna seuraava avaus korostettuna
+  g.querySelector(".when text").textContent = !closed ? `KLO ${e?.hr ?? ""}` : !c.next ? "KIINNI"
+    : `${c.nextToday ? "TÄNÄÄN" : "HUOMENNA"} ${OPENS}`;
   $("carve").classList.toggle("closed", !!closed);
   if (!shown) {   // ei ennustetta seuraavalle aamulle (viimeisen päivän ilta)
     g.querySelector(".needle").style.transform = "rotate(-90deg)";
@@ -305,14 +315,15 @@ function facts(c, closed) {
   const vl = VIS_LEVELS[c.visLvl];   // näkyvyys neljän palkin mittarina: Hyvä = 4 palkkia, Sumu = 1
   const see = !vl ? "ei tietoa" : `<span class="vis" aria-hidden="true">${VIS_LEVELS.map((_, k) =>
       `<i${k >= c.visLvl ? ` style="background:${vl.col}"` : ""}></i>`).reverse().join("")}</span>${vl.name}${c.inCloud && c.visLvl === 2 ? ", pilvessä" : ""}`;
-  const time = closed ? "💤 <b>rinteet nyt kiinni</b>"
-    : "🕘 <b>" + (c.sH >= 95 ? "tuore tamppaus" : c.sH >= 75 ? "rinne kulunut" : c.sH >= 45 ? "kumpareet tulossa" : "laskettu puhki") + "</b>";
-  const train = !c.tr ? "" : c.tr.reserved
-    ? `<span title="Varatut treeniradat: ${c.tr.where.join(", ")}">🚩 <b>treenit: ${c.tr.where.join(", ")}</b></span>`
-    : `<span>🚩 <b>ei ratavarauksia</b></span>`;
+  const time = closed ? "" : "🕘 <b>" + (c.sH >= 95 ? "tuore tamppaus" : c.sH >= 75 ? "rinne kulunut" : c.sH >= 45 ? "kumpareet tulossa" : "laskettu puhki") + "</b>";
+  const tr = c.tr, train = !tr ? [] : !tr.reserved ? ["🚩 <b>ei ratavarauksia</b>"] : [
+    tr.full.length && `<span class="tr-full" title="Kaikki radat varattu treeneille">⛔ <b>${tr.full.join(", ")} kiinni: treenit</b></span>`,
+    tr.part.length && `<span title="Treeneille varatut radat">🚩 <b>${tr.part.join(", ")} varattu</b></span>`].filter(Boolean);
   const warn = [c.rainNow > 0.1 && "vesisade", c.icy && "jäätävä riski"].filter(Boolean).join(", ");
-  return `<span>🌡️ <b>${n(c.T)} °C</b></span><span>❄️ <b>${snow}</b></span><span>👁️ <b>${see}</b></span><span>${time}</span>${train}` +
-    (warn ? `<span>${c.rainNow > 0.1 ? "🌧️" : "🧊"} <b>${warn}</b></span>` : "");
+  let chips = [`🌡️ <b>${n(c.T)} °C</b>`, `❄️ <b>${snow}</b>`, `👁️ <b>${see}</b>`, time,
+    warn && `${c.rainNow > 0.1 ? "🌧️" : "🧊"} <b>${warn}</b>`, ...train].filter(Boolean);
+  if (chips.length > 6) chips = chips.filter(x => x !== time);   // tilaa on kuudelle: kellonaika joustaa
+  return chips.map(x => x.startsWith("<span") ? x : `<span>${x}</span>`).join("");
 }
 
 // ---- Piirtäminen ----
@@ -387,7 +398,7 @@ function show(i) {
   const e = entries[sel];
   if (!e) return;
   draw(e);
-  drawGauge(e.cv);
+  drawGauge(e.cv, e);
   $("whenTxt").textContent = `klo ${e.hr}.00`;
   $("strip").setAttribute("aria-valuetext", `${DAYS[e.date.getDay()]} ${e.date.getDate()}.${e.date.getMonth() + 1}. klo ${e.hr}.00`);
   const day = e.t.slice(0, 10);
