@@ -19,6 +19,11 @@ h1{margin:0;font-weight:500;font-size:2rem;line-height:1.1}
 #scene{display:block;width:100%;height:auto;margin-top:4px}
 #scene text{font-family:"Barlow Condensed",system-ui,sans-serif;fill:var(--ink)}
 #scene .tmp{fill:var(--temp);font-weight:600}
+.scenewrap{position:relative}
+.jump{position:absolute;top:6px;left:8px;display:flex;gap:8px;white-space:nowrap}
+.jump button{font:600 1.05rem "Barlow Condensed",system-ui,sans-serif;border:0;border-radius:999px;padding:7px 16px;background:var(--link);color:#fff;cursor:pointer;box-shadow:0 2px 8px #0003}
+.jump button.now{background:var(--card);color:var(--ink)}
+.jump button[hidden]{display:none}
 #when{text-align:center;margin-top:4px;padding-left:52px}
 #when span{display:inline-block;background:var(--card);border:1px solid var(--sel);border-bottom:0;border-radius:8px 8px 0 0;padding:4px 18px;font-size:1.15rem;position:relative}
 #when span::after{content:"";position:absolute;left:50%;bottom:-9px;margin-left:-9px;border:9px solid transparent;border-bottom:0;border-top-color:var(--sel)}
@@ -83,7 +88,10 @@ footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
   <div><div class="cv-t" id="cvTitle">Carvability</div><div class="cv-l" id="cvLabel">–</div></div>
   <div class="cv-f" id="cvFacts"></div>
 </div>
+<div class="scenewrap">
 <svg id="scene" viewBox="0 -30 720 770" role="img" aria-label="Levitunturin huipun ja kylän sää valitulla tunnilla"></svg>
+<div class="jump"><button id="jumpNow" class="now" hidden>↩ Nyt</button><button id="jumpAm" hidden></button></div>
+</div>
 
 <div id="when"><span id="whenTxt">–</span></div>
 <div class="bar">
@@ -411,7 +419,24 @@ function show(i) {
   $("strip").setAttribute("aria-valuetext", `${DAYS[e.date.getDay()]} ${e.date.getDate()}.${e.date.getMonth() + 1}. klo ${hrTxt(e.hr)}`);
   const day = e.t.slice(0, 10);
   [...$("track").children].forEach(b => b.classList.toggle("on", b.dataset.day === day));
+  updateJump();
 }
+// Pikanapit tunturikuvassa: suoraan seuraavaan aamuun klo 9.30 (valitusta tunnista eteenpäin) ja takaisin nykyhetkeen
+let nowIdx = -1;
+function updateJump() {
+  const k = entries.findIndex((x, j) => j > sel && x.hr === LIFTS[0]), b = $("jumpAm");
+  b.hidden = k < 0;
+  if (k >= 0) {
+    const x = entries[k], d = x.t.slice(0, 10), today = helsinkiNow().slice(0, 10), tm = new Date(today + "T12:00");
+    tm.setDate(tm.getDate() + 1);
+    const tom = `${tm.getFullYear()}-${String(tm.getMonth() + 1).padStart(2, "0")}-${String(tm.getDate()).padStart(2, "0")}`;
+    b.textContent = `☀️ ${d === today ? "Tänään" : d === tom ? "Huomenna" : DAYS[x.date.getDay()]} ${OPENS} →`;
+    b.dataset.k = k;
+  }
+  $("jumpNow").hidden = nowIdx < 0 || sel === nowIdx;
+}
+$("jumpAm").onclick = () => { stop(); select(+$("jumpAm").dataset.k); };
+$("jumpNow").onclick = () => { stop(); select(nowIdx); };
 const select = i => place(Math.round(i), true);
 
 // Palkkia voi raahata mistä kohtaa tahansa; keskimmäinen tunti on aina näytettävä sää
@@ -496,6 +521,7 @@ async function load() {
     entries.forEach(e => { const d = e.t.slice(0, 10); if (days.at(-1)?.d !== d) days.push({d, date: e.date, k: 0}); days.at(-1).k++; });
     $("track").innerHTML = days.map(x => `<div class="d" data-day="${x.d}" style="width:${x.k * CELL}px;--c:${CELL}px"><span>${DAYS[x.date.getDay()]} ${x.date.getDate()}.${x.date.getMonth() + 1}.</span></div>`).join("");
     const now = helsinkiNow().slice(0, 13);
+    nowIdx = entries.findIndex(e => e.t.slice(0, 13) >= now);
     let start = entries.findIndex(e => e.t === keep);
     if (start < 0) start = entries.findIndex(e => e.t.slice(0, 13) >= now);
     if (start < 0) start = entries.length - 1;
