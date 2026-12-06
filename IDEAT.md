@@ -38,9 +38,8 @@ Mittarin alla on avattava rivi "🎿 Rinteet auki 10/49 · hissit 11/28 · ⚠�
 - Somepäivityksiä (Instagram, Facebook) ei voi lukea automaattisesti, koska ne vaativat kirjautumisen.
 
 ### Ratavaraukset: treenaajat rinteissä (6.12.2026)
-Levin treeniratojen varaukset vaikuttavat Carvabilityyn ja näkyvät mittarin tekijärivillä (🚩 "treenit: Glacier 4/6" tai "ei ratavarauksia").
+Levin treeniratojen varaukset näkyvät mittarin tekijärivillä (🚩 "treenit: Glacier 4/6" tai "ei ratavarauksia").
 - Lähde: FISSI Lanes -ratavarauskalenteri (https://levi.lanes.fissi.fi/, julkinen vain luku -näkymä). Talteen otetaan vain ratojen määrät, ei seurojen nimiä.
 - GitHub Actions (`.github/workflows/ratavaraukset.yml`) ajaa `scripts/ratavaraukset.py`-skriptin tunnin välein klo 6.15–21.15 ja tallentaa `ratavaraukset.json`-tiedoston repoon (commit vain, jos varaukset muuttuivat). Sivu lukee tiedoston.
-- Laskenta: tunnin osuus = varatut radat / treenirinteiden avoimet radat (varattu + vapaa + free ski, suljettuja ei lasketa). Carvability kerrotaan luvulla 1 − 0,15 × osuus, eli kaikki radat varattuina −15 %.
-- Westin treenivaraukset ovat rinteellä W.3. Kun yleisön rinteet W.1 tai W.2 ovat auki (luetaan automaattisesti `rinteet.json`-tiedostosta), Westin varaukset näytetään vain tietona (🏁) eivätkä laske Carvabilityä.
-- Mietittävää jatkossa: rangaistuksen suuruus (nyt enintään 15 %) ja pitäisikö kokonaan varatun rinteen (esim. West 3/3) rangaista enemmän.
+- Ratavaraukset eivät vaikuta Carvabilityyn (6.12.2026 alkaen): Levillä on aina paljon rinteitä ilman varauksia, joten ne näytetään vain tietona. Aiemmin kokonaan varatut radat vähensivät enintään 15 %.
+- Westin treenivaraukset ovat rinteellä W.3. Kun yleisön rinteet W.1 tai W.2 ovat auki (luetaan automaattisesti `rinteet.json`-tiedostosta), Westin varaukset näytetään merkinnällä 🏁 eikä "West kiinni" -varoituksella.

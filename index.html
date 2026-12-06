@@ -298,8 +298,7 @@ function carvability(h, i, hr, top, vil, cloud, tr) {
   const icy = (max24 > 2 || rain24 > 1) && ok(T) && T < -1;                // selvä suojasää ja sen jälkeen pakkanen
   if (icy) score *= 0.6;
   score *= lerp(rainW, [[0.5, 1], [1, .95], [2, .8], [4, .6], [8, .5]]);   // märkä pinta: 1 mm/h −5 %, 4 mm/h −40 %
-  const fR = tr ? 1 - 0.15 * tr.share : 1;                                 // varatut treeniradat kaventavat rinteitä: enintään −15 %
-  score *= fR;
+  const fR = 1;   // ratavaraukset eivät heikennä CB:tä (varauksettomia rinteitä on aina tarjolla), ne näytetään vain tietona
   return {score: Math.max(1, Math.min(100, Math.round(score))), T, fresh, dry, day, icy, rainNow, vis, visLvl, inCloud, sT, sS, sH, sV, fFresh, frostNight, soft, tr, fR, rainW};
 }
 
