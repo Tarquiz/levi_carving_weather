@@ -10,15 +10,6 @@ Huipun tuuli otetaan mukaan Carvability-laskentaan.
 - Huipun tuulennopeus (m/s) on jo valmiiksi haettu sivulle (sääkuvan rengas), joten tietoa ei tarvitse hakea erikseen.
 - Mietittävää: mistä tuulennopeudesta rangaistus alkaa (esim. 10 m/s?), onko se kerroin vai osa perusosaa ja näytetäänkö tuuli mittarin tekijärivillä (💨).
 
-### Rinnetilanne: mitkä rinteet ovat auki
-Haetaan Levin sivuilta rinteiden ja hissien tilatieto ja näytetään sivulla, mitkä rinteet ovat auki ja mitkä kiinni.
-- Näytetään esimerkiksi tiivis lista tai yhteenveto Carvability-mittarin alla: "Auki 38/43 rinnettä", ja avattavana listana rinteet nimineen ja tiloineen (🟢 auki / 🔴 kiinni).
-- Hyödyllisin tieto carvaajalle: ovatko pitkät, jyrkät ja hyvin hoidetut rinteet (esim. eturinteen ja Levi Black -alueen rinteet) auki. Näistä voisi tehdä oman "suosikkirinteet"-rivin.
-- Haku: Levin sivua ei todennäköisesti voi lukea suoraan selaimesta (CORS). Ratkaisuksi ajastettu GitHub Actions -ajo (esim. 15–30 min välein aukioloaikaan), joka hakee tiedon, muuntaa sen yksinkertaiseksi tiedostoksi (`rinteet.json`: rinteen nimi, numero, tila, päivitysaika) ja tallentaa sen repoon. Sivu lukee vain tämän tiedoston.
-- Sama hakuputki sopii myöhemmin myös ratavarauksille, joten ne kannattaa toteuttaa samalla mallilla.
-- Mietittävää: missä muodossa tieto Levin sivulla on (valmis rajapinta/JSON vai pelkkä HTML-sivu, jota pitää jäsentää), saako tietoa käyttää (käyttöehdot), ja miten toimitaan, jos sivun rakenne muuttuu (näytetään "tietoa ei saatavilla" eikä vanhaa tietoa ilman päivitysaikaa).
-- Mahdollinen vaikutus Carvabilityyn: ei suoraan, mutta jos kaikki jyrkät rinteet ovat kiinni, siitä voisi näyttää huomautuksen.
-
 ### 3D-rinnekartta Levitunturista
 Sivulle interaktiivinen 3D-malli Levitunturista, jota voi pyöritellä ja zoomata sormella tai hiirellä. Mallin päällä näkyvät rinteet ja niiden tila (auki/kiinni).
 - Maasto oikeasta korkeusdatasta, jotta malli näyttää juuri Leviltä: Maanmittauslaitoksen avoin korkeusmalli (esim. 10 m tai 2 m ruudukko, CC BY 4.0) rajattuna Levitunturin alueeseen. Korkeusdata muunnetaan kerran valmiiksi kevyeksi tiedostoksi (esim. korkeuskuva PNG:nä), jottei sivu hidastu.
@@ -40,10 +31,16 @@ Havainto **4.12.2026 klo 17.04 (UTC+2)**: sivu näytti Carvabilityksi **52**, mu
 
 ## Tehty
 
+### Rinnetilanne: mitkä rinteet ovat auki (6.12.2026)
+Mittarin alla on avattava rivi "🎿 Rinteet auki 10/49 · hissit 11/28 · ⚠️ 4 huomautusta". Auki-näkymässä näkyvät Levin omat huomautukset (treenit, kisat, sulut), auki olevat rinteet ja päivitysaika.
+- Lähde: levi.fi/laskettelu-ja-hiihto/rinteet-ja-hissit. Sivu lataa tiedot JavaScriptillä, joten `scripts/rinteet.py` avaa sen headless-Chromiumilla (Playwright) samassa Actions-ajossa kuin ratavaraukset ja tallentaa `rinteet.json`-tiedoston.
+- Avaustavoitteet ("Avaustavoite joulukuun puoliväli", luonnonlumirinteet) jätetään huomautuksista pois.
+- Somepäivityksiä (Instagram, Facebook) ei voi lukea automaattisesti, koska ne vaativat kirjautumisen.
+
 ### Ratavaraukset: treenaajat rinteissä (6.12.2026)
 Levin treeniratojen varaukset vaikuttavat Carvabilityyn ja näkyvät mittarin tekijärivillä (🚩 "treenit: Glacier 4/6" tai "ei ratavarauksia").
 - Lähde: FISSI Lanes -ratavarauskalenteri (https://levi.lanes.fissi.fi/, julkinen vain luku -näkymä). Talteen otetaan vain ratojen määrät, ei seurojen nimiä.
 - GitHub Actions (`.github/workflows/ratavaraukset.yml`) ajaa `scripts/ratavaraukset.py`-skriptin tunnin välein klo 6.15–21.15 ja tallentaa `ratavaraukset.json`-tiedoston repoon (commit vain, jos varaukset muuttuivat). Sivu lukee tiedoston.
 - Laskenta: tunnin osuus = varatut radat / treenirinteiden avoimet radat (varattu + vapaa + free ski, suljettuja ei lasketa). Carvability kerrotaan luvulla 1 − 0,15 × osuus, eli kaikki radat varattuina −15 %.
-- Levi Westin vieressä on erillinen vain treeneille varattava rinne (6.12.2026 kiinni). Kun se aukeaa, vaihdetaan `index.html`:ssä `OWN_TRAINING_SLOPE = {West: true}`: Westin varaukset näytetään silloin tietona (🏁) eivätkä laske Carvabilityä. Jatkossa tämän voisi lukea automaattisesti Rinnetilanne-idean `rinteet.json`-tiedostosta.
+- Westin treenivaraukset ovat rinteellä W.3. Kun yleisön rinteet W.1 tai W.2 ovat auki (luetaan automaattisesti `rinteet.json`-tiedostosta), Westin varaukset näytetään vain tietona (🏁) eivätkä laske Carvabilityä.
 - Mietittävää jatkossa: rangaistuksen suuruus (nyt enintään 15 %) ja pitäisikö kokonaan varatun rinteen (esim. West 3/3) rangaista enemmän.

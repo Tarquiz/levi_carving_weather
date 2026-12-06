@@ -63,6 +63,12 @@ footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
 #carve.closed #gauge .when rect{fill:var(--link);stroke:none}#carve.closed #gauge .when text{fill:#fff}
 .cv-f .tr-full,.cv-f .tr-full b{color:#c63b43;font-weight:600}
 .cv-f b{font-weight:500;color:var(--ink)}
+#slopes{background:var(--card);border-radius:14px;padding:6px 14px;margin:0 0 4px;font-size:.95rem;color:var(--mut)}
+#slopes summary{cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#slopes summary b{color:var(--ink);font-weight:500}#slopes .wc{color:#c63b43;font-weight:600}
+#slopes ul{margin:6px 0;padding:0;list-style:none}#slopes li{margin:4px 0;color:var(--ink)}
+#slopes .dot{display:inline-block;width:.6em;height:.6em;border-radius:50%;margin-right:6px;background:#c63b43}#slopes .dot.open{background:#2fb36d}
+#slopes p{margin:4px 0}#slopes .src{font-size:.85rem}
 .vis{display:inline-flex;gap:2px;margin-right:5px;vertical-align:1px}
 .vis i{width:5px;height:11px;border-radius:1px;background:var(--sel)}
 /* Isot näytöt: sää ja kamerat vierekkäin, kaikki mahtuu ruutuun ilman vieritystä */
@@ -88,6 +94,7 @@ footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
   <div><div class="cv-t" id="cvTitle">Carvability</div><div class="cv-l" id="cvLabel">–</div></div>
   <div class="cv-f" id="cvFacts"></div>
 </div>
+<details id="slopes" hidden><summary id="slopesSum"></summary><div id="slopesBody"></div></details>
 <div class="scenewrap">
 <svg id="scene" viewBox="0 -30 720 770" role="img" aria-label="Levitunturin huipun ja kylän sää valitulla tunnilla"></svg>
 <div class="jump"><button id="jumpNow" class="now" hidden>↩ Nyt</button><button id="jumpAm" hidden></button></div>
@@ -206,17 +213,36 @@ const lerp = (x, pts) => { // paloittain lineaarinen käyrä [[x, y], ...]
 const sum = (a, i0, i1) => a.slice(Math.max(0, i0), i1 + 1).reduce((s, x) => s + (ok(x) ? x : 0), 0);
 
 // Treeniratojen varaukset (FISSI Lanes -kalenteri, GitHub Actions hakee tunnin välein tiedostoon ratavaraukset.json)
-const RES_URL = "https://raw.githubusercontent.com/Tarquiz/levi_carving_weather/main/ratavaraukset.json";
-let res = null;
-async function loadRes() {
-  for (const u of [RES_URL, "ratavaraukset.json"]) {
+// Rinnetilanne (levi.fi, sama Actions-ajo tallentaa tiedostoon rinteet.json)
+const DATA_URL = "https://raw.githubusercontent.com/Tarquiz/levi_carving_weather/main/";
+let res = null, slopesData = null;
+async function loadData(name) {
+  for (const u of [DATA_URL + name, name]) {
     try { const r = await fetch(u + "?t=" + Date.now(), {cache: "no-store"}); if (r.ok) return await r.json(); } catch {}
   }
   return null;
 }
 // Rinteet, joiden vieressä on erillinen vain treeneille varattava rinne. Kun se on auki (true), varaukset ovat siellä
-// eivätkä kavenna yleisön rinnettä: ne näytetään vain tietona ilman rangaistusta. Westin treenirinne on nyt kiinni.
+// eivätkä kavenna yleisön rinnettä: ne näytetään vain tietona ilman rangaistusta. Arvo päivittyy rinnetilanteesta:
+// Westin varaukset ovat rinteellä W.3, ja yleisö laskee W.1:llä ja W.2:lla, kun ne ovat auki.
 const OWN_TRAINING_SLOPE = {West: false};
+const PUBLIC_SLOPES = {West: ["W.1", "W.2"]};
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
+function applySlopes() {
+  const sd = slopesData, box = $("slopes");
+  if (!sd?.slopes?.length) { box.hidden = true; return; }
+  const by = Object.fromEntries(sd.slopes.map(s => [s.name, s]));
+  for (const [k, names] of Object.entries(PUBLIC_SLOPES)) OWN_TRAINING_SLOPE[k] = names.some(n => by[n]?.status === "open");
+  const open = sd.slopes.filter(s => s.status === "open"), lifts = (sd.lifts || []).filter(l => l.status === "open");
+  // Levin omat huomautukset (treenit, kisat, sulut); avaustavoitteet jätetään pois
+  const notes = sd.slopes.filter(s => s.note && !/^(avaustavoite|valaisematon)/i.test(s.note));
+  const upd = new Date(sd.updated).toLocaleString("fi-FI", {timeZone: "Europe/Helsinki", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"});
+  box.hidden = false;
+  $("slopesSum").innerHTML = `🎿 <b>Rinteet auki ${open.length}/${sd.slopes.length}</b> · hissit ${lifts.length}/${(sd.lifts || []).length}` +
+    (notes.length ? ` · <span class="wc">⚠️ ${notes.length} huomautusta</span>` : "");
+  $("slopesBody").innerHTML = (notes.length ? `<ul>${notes.map(s => `<li><i class="dot ${s.status === "open" ? "open" : ""}"></i><b>${esc(s.name)}</b> ${s.status === "open" ? "auki" : "kiinni"} · ${esc(s.note)}</li>`).join("")}</ul>` : "") +
+    `<p><b>Auki nyt:</b> ${open.map(s => esc(s.name)).join(", ") || "–"}</p><p class="src">Lähde: <a href="${esc(sd.source)}" target="_blank" rel="noopener">levi.fi</a>, päivitetty ${upd}</p>`;
+}
 const toMin = s => +s.slice(0, 2) * 60 + +s.slice(3, 5);
 // Tunnin treenitilanne: montako treenirinteiden avoimista radoista on varattu kilpalaskijoille (null = ei tietoa)
 function training(date, hr) {
@@ -494,8 +520,9 @@ const helsinkiNow = () => new Intl.DateTimeFormat("sv-SE", {timeZone: "Europe/He
 
 async function load() {
   try {
-    const [r, rv] = await Promise.all([fetch(API), loadRes()]);
-    res = rv || res;
+    const [r, rv, sv] = await Promise.all([fetch(API), loadData("ratavaraukset.json"), loadData("rinteet.json")]);
+    res = rv || res; slopesData = sv || slopesData;
+    applySlopes();   // ennen Carvabilityä: rinnetilanne kertoo, onko Westin treenirinne erillään
     if (!r.ok) throw new Error("HTTP " + r.status);
     const h = (await r.json()).hourly;
     const keep = entries.length ? entries[sel]?.t : null;
