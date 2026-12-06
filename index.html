@@ -20,7 +20,7 @@ h1{margin:0;font-weight:500;font-size:2rem;line-height:1.1}
 #scene text{font-family:"Barlow Condensed",system-ui,sans-serif;fill:var(--ink)}
 #scene .tmp{fill:var(--temp);font-weight:600}
 .scenewrap{position:relative}
-.jump{position:absolute;bottom:8px;left:8px;display:flex;gap:8px;white-space:nowrap}
+.jump{justify-content:center;margin-top:4px;display:flex;gap:8px;white-space:nowrap}
 .jump button{font:600 1.05rem "Barlow Condensed",system-ui,sans-serif;border:0;border-radius:999px;padding:7px 16px;background:var(--link);color:#fff;cursor:pointer;box-shadow:0 2px 8px #0003}
 .jump button.now{background:var(--card);color:var(--ink)}
 .jump button[hidden]{display:none}
@@ -75,9 +75,9 @@ footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
 .vis i{width:5px;height:11px;border-radius:1px;background:var(--sel)}
 /* Isot näytöt: sää ja kamerat vierekkäin, kaikki mahtuu ruutuun ilman vieritystä */
 @media (min-width:1100px) and (min-height:600px){
-  main{--sh:calc(100vh - 460px);max-width:none;height:100vh;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr auto;column-gap:32px;padding:10px 24px}
+  main{--sh:calc(100vh - 500px);max-width:none;height:100vh;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr auto;column-gap:32px;padding:10px 24px}
   header{grid-column:1/-1}
-  .wx{width:calc(var(--sh) * 720 / 560);min-width:420px}
+  .wx{width:calc(var(--sh) * 720 / 480);min-width:420px}
   #scene{height:var(--sh)}
   .camsec{min-width:0;min-height:0}
   .camsec h2{margin:0 0 8px}
@@ -98,7 +98,7 @@ footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
 </div>
 <details id="slopes" hidden><summary id="slopesSum"></summary><div id="slopesBody"></div></details>
 <div class="scenewrap">
-<svg id="scene" viewBox="0 0 720 560" role="img" aria-label="Levitunturin huipun ja kylän sää valitulla tunnilla"></svg>
+<svg id="scene" viewBox="0 0 720 480" role="img" aria-label="Levitunturin huipun ja kylän sää valitulla tunnilla"></svg>
 <div class="jump"><button id="jumpNow" class="now" hidden>↩ Nyt</button><button id="jumpAm" hidden></button></div>
 </div>
 
@@ -417,57 +417,29 @@ function weatherIcon(code, day) {
   return CLOUD(20, 10) + `<path d="M92 92 L76 118 H96 L82 144" ${ST} stroke="#e2a400"/>`;
 }
 
-// Tunturi edestä: pyöreä laki, yksi leveä rinne CB:n värisenä, huipun ja kylän tunnisteet tuulinuolineen
+// Tunturi edestä: pyöreä laki ja yksi leveä rinne CB:n värisenä, huipun ja kylän sää renkaina tuulinuolineen
 const Y_TOP = 135, Y_BASE = 470;   // huipun ja kylän korkeus kuvassa
 const altY = m => Y_BASE - (m - VILLAGE.ele) / (SUMMIT_ELE - VILLAGE.ele) * (Y_BASE - Y_TOP);
-function windTag(x, y, w, h, label, wd, big) {
-  const col = ringColor(wd.s), cx = x + w - h / 2, cy = y + h / 2, r = h / 2 - 12;
-  const arrow = ok(wd.d) ? `<g transform="rotate(${(wd.d + 180) % 360} ${cx} ${cy})">
-      <path d="M${cx} ${cy + r - 6} V${cy - r + 14}" stroke="${col}" stroke-width="7" stroke-linecap="round"/>
-      <path d="M${cx - 12} ${cy - r + 18} L${cx} ${cy - r + 2} L${cx + 12} ${cy - r + 18}Z" fill="${col}"/></g>` : "";
-  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="16" fill="#fff" stroke="#85B7EB" stroke-width="2"/>
-    <text x="${x + 18}" y="${y + 30}" font-size="24" style="fill:#4f5563">${label}</text>
-    <text class="tmp" x="${x + 18}" y="${y + 74}" font-size="${big ? 46 : 42}">${n(wd.t)}°</text>
-    <text x="${x + 18}" y="${y + h - 16}" font-size="26" style="fill:#1d1d24">${n(wd.s)} m/s ${compass(wd.d)}</text>
-    <circle cx="${cx}" cy="${cy}" r="${r}" fill="#f4f6fa" stroke="#d5d9e2" stroke-width="2"/>
-    <text x="${cx}" y="${cy - r + 16}" text-anchor="middle" font-size="14" style="fill:#4f5563">N</text>${arrow}`;
-}
 function draw(e) {
-  const night = !e.day, cb = e.cloud;
-  const shown = e.cv.closed ? e.cv.next : e.cv;
+  const cb = e.cloud, shown = e.cv.closed ? e.cv.next : e.cv;
   const col = shown ? cvLabel(shown.score)[2] : "#888780";
-  const sky = night ? "#0C447C" : "#d6e8f7", ground = night ? "#6f6e69" : "#D3D1C7";
-  const stars = night ? [[40, 230], [120, 205], [215, 250], [600, 240], [680, 210], [650, 300], [70, 320]].map(([x, y]) =>
-    `<circle cx="${x}" cy="${y}" r="2.5" fill="#E6F1FB"/>`).join("") : "";
-  // Pilvikerros oikealla korkeudella; maan rajassa sumuna koko kuvan yli
+  // Pilvien alaraja: ohut katkoviiva oikealla korkeudella, ei täytettyä pilveä
   let cloud = "", cloudTxt = "ei matalia pilviä";
-  if (cb !== null && cb <= VILLAGE.ele + 20) {
-    cloud = `<rect x="0" y="0" width="720" height="560" fill="#B4B2A9" opacity=".55"/>`; cloudTxt = "pilvet maan rajassa";
-  } else if (cb !== null && cb < SUMMIT_ELE + 60) {
-    const y = altY(cb);
-    cloud = `<path d="M0 ${y} V${y - 50} Q90 ${y - 95} 180 ${y - 60} Q270 ${y - 110} 360 ${y - 70} Q450 ${y - 115} 540 ${y - 65} Q630 ${y - 100} 720 ${y - 55} V${y}Z" fill="#B4B2A9" opacity=".92"/>
-      <path d="M0 ${y} H720" stroke="#fac775" stroke-width="2" stroke-dasharray="8 8"/>`;
+  if (cb !== null && cb <= VILLAGE.ele + 20) cloudTxt = "pilvet maan rajassa";
+  else if (cb !== null && cb < SUMMIT_ELE + 60) {
+    const y = Math.max(Y_TOP - 10, altY(cb));
+    cloud = `<path d="M20 ${y} H700" stroke="#8c919b" stroke-width="2" stroke-dasharray="10 10"/>`;
     cloudTxt = `pilvien alaraja ${cb} m`;
   } else if (cb !== null) cloudTxt = `pilvet yli ${cb} m`;
-  // Tuuliviirut huipun yllä: mitä kovempi tuuli, sitä enemmän viiruja
-  const k = ok(e.top.s) ? Math.min(5, Math.floor(e.top.s / 3)) : 0;
-  const streaks = ok(e.top.d) && k ? `<g transform="rotate(${(e.top.d + 90) % 360} 470 175)" stroke="${night ? "#B5D4F4" : "#378ADD"}" stroke-width="4" stroke-linecap="round" opacity=".7">${
-    Array.from({length: k}, (_, i) => `<path d="M${430 + (i % 2) * 30} ${150 + i * 14} h${60 + (i % 3) * 20}"/>`).join("")}</g>` : "";
   $("scene").innerHTML = `
-    <rect x="0" y="0" width="720" height="560" rx="18" fill="${sky}"/>${stars}
-    <path d="M0 450 C67 441 112 382 169 292 C225 198 281 139 360 135 C439 139 495 198 551 292 C608 382 652 441 720 450 V560 H0Z"
-      fill="${night ? "#F1EFE8" : "#fff"}" stroke="#85B7EB" stroke-width="3"/>
-    <path d="M315 144 C337 137 382 137 405 144 C445 270 481 382 517 481 L202 481 C238 382 274 270 315 144Z" fill="${col}" fill-opacity="${night ? .5 : .38}" stroke="${col}" stroke-width="3"/>
-    <g stroke="${col}" stroke-width="2" opacity=".5"><path d="M300 225 H420"/><path d="M276 315 H444"/><path d="M250 405 H470"/></g>
-    <path d="M0 481 H720 V560 H0Z" fill="${ground}"/>
-    ${streaks}${cloud}
-    ${shown ? `<rect x="300" y="262" width="120" height="44" rx="22" fill="#fff"/>
-      <text x="360" y="293" text-anchor="middle" font-size="26" font-weight="600" style="fill:${col}">CB ${shown.score}</text>` : ""}
-    <rect x="18" y="18" width="190" height="170" rx="16" fill="#fff" opacity=".92"/>
-    <g transform="translate(28 22) scale(.85)">${weatherIcon(e.code, e.day)}</g>
-    <text x="113" y="176" text-anchor="middle" font-size="20" style="fill:#4f5563">${cloudTxt}</text>
-    ${windTag(240, 14, 300, 128, `Huippu ${SUMMIT_ELE} m`, e.top, true)}
-    ${windTag(470, 350, 236, 122, "Kylä", e.vil)}`;
+    <path d="M0 470 C67 461 112 392 169 300 C225 204 281 139 360 135 C439 139 495 204 551 300 C608 392 652 461 720 470"
+      fill="none" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/>
+    <path d="M318 146 C340 139 380 139 402 146 C440 270 478 380 512 470 L208 470 C242 380 280 270 318 146Z" fill="${col}" fill-opacity=".3" stroke="${col}" stroke-width="4" stroke-linejoin="round"/>
+    ${cloud}
+    <g transform="translate(10 4) scale(.8)">${weatherIcon(e.code, e.day)}</g>
+    <text x="20" y="170" font-size="22" style="fill:var(--mut)">${cloudTxt}</text>
+    ${ring(590, 150, e.top)}
+    ${ring(130, 350, e.vil)}`;
 }
 
 // ---- Tuntipalkki ----
