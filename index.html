@@ -173,6 +173,8 @@ function cloudBase(pts) {
 // rankaisee kovemmin, koska irto- ja pehmeä lumi kerääntyy rinteeseen kasoiksi.
 // Paras hetki on aamulla heti tampatulla rinteellä; iltapäivällä rinne on ajettu kumpareille.
 // Siksi kellonaika on kerroin koko pisteille: hyväkään sää ei pelasta puhki laskettua rinnettä.
+// Klo 18 mennessä kerroin putoaa 0,2:een. Kovalla pakkasella (alle −15 °C) rinne pysyy jämäkkänä ja laskijoita
+// on vähemmän, joten pudotus on loivempi; alle −25 °C rinne pysyy hyvänä vielä pidempään.
 // Suojasää tai vesisade, jota seuraa pakkanen, tekee rinteestä jäisen.
 // Näkyvyys: sumussa, lumisateessa tai pilven sisällä (tasainen valo) rinteen muotoja ei näe, eikä kurveihin uskalla nojata.
 // Näkyvyys luokitellaan neljään tasoon; pilven sisällä oleva huippu on enintään "Huono".
@@ -208,7 +210,8 @@ function carvability(h, i, hr, top, vil, cloud) {
   const sS = lerp(dry, [[7, 100], [10, 90], [14, 78]]) - Math.min(45, day * 6);
   const loose = fresh + day, warm = lerp(T, [[-8, 0], [-1, 1]]);
   const soft = lerp(loose, [[1, 0], [3, .5], [10, 1]]) * (.5 + .5 * warm);   // 0 = kova rinne, 1 = paljon pehmeää irtolunta
-  const fH = lerp(hr, [[9, 1], [10, .96], [11, .91], [12, .85], [13, .79], [14, .73], [15, .67], [16, .61], [17, .56], [18, .5]]) ** (1 + soft);
+  const endH = lerp(T, [[-30, .65], [-25, .55], [-20, .38], [-15, .2]]);   // kerroin klo 18 (≥ −15 °C: 0,2)
+  const fH = (1 - (1 - endH) * Math.min(1, Math.max(0, (hr - LIFTS[0]) / (LIFTS[1] - LIFTS[0]))) ** .85) ** (1 + soft);
   const sH = fH * 100;
   const vis = h.visibility[i];                                             // metriä
   const inCloud = ok(cloud) && cloud < SUMMIT_ELE;                         // huippu pilven sisällä
@@ -273,7 +276,7 @@ function facts(c, closed) {
   const see = !vl ? "ei tietoa" : `<span class="vis" aria-hidden="true">${VIS_LEVELS.map((_, k) =>
       `<i${k >= c.visLvl ? ` style="background:${vl.col}"` : ""}></i>`).reverse().join("")}</span>${vl.name}${c.inCloud && c.visLvl === 2 ? ", pilvessä" : ""}`;
   const time = closed ? "💤 <b>rinteet nyt kiinni</b>"
-    : "🕘 <b>" + (c.sH >= 95 ? "tuore tamppaus" : c.sH >= 80 ? "rinne kulunut" : c.sH >= 62 ? "kumpareet tulossa" : "laskettu puhki") + "</b>";
+    : "🕘 <b>" + (c.sH >= 95 ? "tuore tamppaus" : c.sH >= 75 ? "rinne kulunut" : c.sH >= 45 ? "kumpareet tulossa" : "laskettu puhki") + "</b>";
   const warn = [c.rainNow > 0.1 && "vesisade", c.icy && "jäätävä riski"].filter(Boolean).join(", ");
   return `<span>🌡️ <b>${n(c.T)} °C</b></span><span>❄️ <b>${snow}</b></span><span>👁️ <b>${see}</b></span><span>${time}</span>` +
     (warn ? `<span>${c.rainNow > 0.1 ? "🌧️" : "🧊"} <b>${warn}</b></span>` : "");
