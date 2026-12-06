@@ -45,7 +45,7 @@ h2{font-weight:500;font-size:1.5rem;margin:48px 0 8px}
 .cam figcaption{padding:6px 12px;display:flex;justify-content:space-between;gap:8px}
 a{color:var(--link)}
 footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
-.cbinfo{margin-bottom:10px;color:var(--ink)}.cbinfo summary{cursor:pointer;color:var(--link);font-weight:600}
+.cbinfo{margin-top:8px;color:var(--ink);font-size:.95rem}.cbinfo summary{cursor:pointer;color:var(--link);font-weight:600}
 .cbinfo ul{margin:6px 0;padding-left:1.2em;line-height:1.4}.cbinfo li{margin:3px 0}.cbinfo p{margin:6px 0}
 /* Carvability-mittari */
 /* Korkeus pysyy samana tekstin pituudesta riippumatta: otsikolle varataan aina kaksi riviä,
@@ -75,9 +75,9 @@ footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
 .vis i{width:5px;height:11px;border-radius:1px;background:var(--sel)}
 /* Isot näytöt: sää ja kamerat vierekkäin, kaikki mahtuu ruutuun ilman vieritystä */
 @media (min-width:1100px) and (min-height:600px){
-  main{--sh:calc(100vh - 430px);max-width:none;height:100vh;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr auto;column-gap:32px;padding:10px 24px}
+  main{--sh:calc(100vh - 460px);max-width:none;height:100vh;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr auto;column-gap:32px;padding:10px 24px}
   header{grid-column:1/-1}
-  .wx{width:calc(var(--sh) * 720 / 770);min-width:420px}
+  .wx{width:calc(var(--sh) * 720 / 680);min-width:420px}
   #scene{height:var(--sh)}
   .camsec{min-width:0;min-height:0}
   .camsec h2{margin:0 0 8px}
@@ -98,7 +98,7 @@ footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
 </div>
 <details id="slopes" hidden><summary id="slopesSum"></summary><div id="slopesBody"></div></details>
 <div class="scenewrap">
-<svg id="scene" viewBox="0 -30 720 770" role="img" aria-label="Levitunturin huipun ja kylän sää valitulla tunnilla"></svg>
+<svg id="scene" viewBox="0 -30 720 680" role="img" aria-label="Levitunturin huipun ja kylän sää valitulla tunnilla"></svg>
 <div class="jump"><button id="jumpNow" class="now" hidden>↩ Nyt</button><button id="jumpAm" hidden></button></div>
 </div>
 
@@ -110,14 +110,6 @@ footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
   <div id="strip" role="slider" tabindex="0" aria-label="Tunti, raahaa vaihtaaksesi"><div id="track"></div></div>
 </div>
 <div id="status" role="status">Haetaan säätä…</div>
-</div>
-
-<section class="camsec">
-<h2>Rinnekamerat</h2>
-<div class="cams" id="cams"></div>
-</section>
-
-<footer>
 <details class="cbinfo"><summary>ℹ️ Mitä Carvability (CB) ottaa huomioon?</summary>
 <p>CB kertoo asteikolla 1–100, kuinka hyvin rinteessä pääsee kanttaamaan. Kova, tasainen ja juuri tampattu rinne on paras.</p>
 <ul>
@@ -131,6 +123,14 @@ footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
 </ul>
 <p>Kun rinteet ovat kiinni (klo 18–9.30), mittari näyttää seuraavan aamun CB:n.</p>
 </details>
+</div>
+
+<section class="camsec">
+<h2>Rinnekamerat</h2>
+<div class="cams" id="cams"></div>
+</section>
+
+<footer>
 Ennuste: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0), MET Nordic -malli.
 Huipun sää ja pilvien alaraja on laskettu ilmakehän painepinnoilta, ja todellinen tuuli laella voi poiketa niistä. Kamerat: Levi Ski Resort / YouTube.
 Ratavaraukset: <a href="https://levi.lanes.fissi.fi/" target="_blank" rel="noopener">FISSI Lanes</a>. Rinnetilanne: <a href="https://www.levi.fi/laskettelu-ja-hiihto/rinteet-ja-hissit/" target="_blank" rel="noopener">levi.fi</a>.
@@ -422,16 +422,16 @@ function draw(e) {
   const cbTxt = cb === null ? ["ei matalia", "pilviä"] : cb <= VILLAGE.ele + 20 ? ["pilvet", "maan rajassa"] : ["pilvien alaraja", `${cb} m`];
   $("scene").innerHTML = `
     <g transform="translate(55 70)">${weatherIcon(e.code, e.day)}</g>
-    <g transform="translate(135 300)">
+    <g transform="translate(135 235)">
       <path d="M-50 0 H50" stroke="var(--line)" stroke-width="3"/>
       <path d="M0 22 L-44 78 H44Z" fill="none" stroke="var(--line)" stroke-width="3"/>
       <text x="0" y="128" text-anchor="middle" font-size="36">${cbTxt[0]}</text>
       <text x="0" y="166" text-anchor="middle" font-size="36">${cbTxt[1]}</text>
     </g>
-    <path d="M0 712 H170 C232 712 262 702 292 652 L482 330 C520 268 552 258 590 258 C640 258 680 282 715 338" fill="none" stroke="var(--line)" stroke-width="9" stroke-linecap="round"/>
-    <text x="590" y="318" text-anchor="middle" font-size="44">${SUMMIT_ELE} m</text>
+    <path d="M0 621 H170 C232 621 262 613 292 573 L482 316 C520 266 552 258 590 258 C640 258 680 277 715 322" fill="none" stroke="var(--line)" stroke-width="9" stroke-linecap="round"/>
+    <text x="590" y="306" text-anchor="middle" font-size="44">${SUMMIT_ELE} m</text>
     ${ring(590, 118, e.top)}
-    ${ring(135, 590, e.vil)}`;
+    ${ring(135, 505, e.vil)}`;
 }
 
 // ---- Tuntipalkki ----
