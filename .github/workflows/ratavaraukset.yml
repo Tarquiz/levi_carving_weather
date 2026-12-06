@@ -1,0 +1,34 @@
+# Hakee tunnin välein Levin treeniratojen varaukset (FISSI Lanes) tiedostoon ratavaraukset.json
+# ja rinteiden/hissien tilan (levi.fi) tiedostoon rinteet.json. Sivu ei voi lukea näitä suoraan selaimesta (CORS).
+name: Ratavaraukset
+on:
+  schedule:
+    - cron: "15 4-19 * * *"   # klo 6.15–21.15 Suomen talviaikaa
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: ratavaraukset
+jobs:
+  hae:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 scripts/ratavaraukset.py ratavaraukset.json
+      - name: Rinnetilanne (levi.fi vaatii selaimen)
+        continue-on-error: true
+        run: |
+          pip install -q playwright
+          python -m playwright install --with-deps chromium
+          python3 scripts/rinteet.py rinteet.json
+      - name: Tallenna, jos tiedot muuttuivat
+        run: |
+          git add ratavaraukset.json rinteet.json
+          if git diff --cached --quiet; then echo "Ei muutoksia"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898341+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Ratavaraukset ja rinnetilanne päivitetty"
+          git push
