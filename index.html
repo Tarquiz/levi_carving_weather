@@ -272,7 +272,8 @@ function carvability(h, i, hr, top, vil, cloud, tr) {
   if (open - 24 * (dry + 1) < 0) dry = Math.max(dry, 14);                  // ei lunta koko haetulla jaksolla
   const day = sum(h.snowfall, open, i);                                    // päivän aikana satanut (cm)
   // Vesisade kastelee pinnan, joka ei kuivu heti: rangaistus hiipuu muutaman tunnin aikana
-  const rainW = [1, 1, .85, .7, .5, .3, .15].reduce((a, w, k) => a + w * (ok(h.rain[i - k]) ? h.rain[i - k] : 0), 0);
+  // Sateen voimakkuus (mm/h), joka hiipuu muutaman tunnin aikana: alle 1 mm/h tihku ei juuri haittaa
+  const rainW = Math.max(0, ...[1, 1, .85, .7, .5, .3, .15].map((w, k) => w * (ok(h.rain[i - k]) ? h.rain[i - k] : 0)));
   const rainNow = sum(h.rain, i - 1, i), rain24 = sum(h.rain, i - 24, i);
   const max24 = Math.max(...h.temperature_2m.slice(Math.max(0, i - 24), i + 1).filter(ok));
   const nightMin = Math.min(...h.temperature_2m.slice(Math.max(0, open - 11), open).filter(ok)); // klo 22–08
@@ -294,9 +295,9 @@ function carvability(h, i, hr, top, vil, cloud, tr) {
   if (inCloud) visLvl = Math.max(visLvl, 2);
   const sV = visLvl < 0 ? 85 : VIS_LEVELS[visLvl].pts;
   let score = (0.5 * sT + 0.3 * sS + 0.2 * sV) * fH * fFresh;
-  const icy = (max24 > 2 || rain24 > 0.3) && ok(T) && T < -1;               // selvä suojasää ja sen jälkeen pakkanen
+  const icy = (max24 > 2 || rain24 > 1) && ok(T) && T < -1;                // selvä suojasää ja sen jälkeen pakkanen
   if (icy) score *= 0.6;
-  score *= lerp(rainW, [[0.05, 1], [0.3, .5]]);                            // märkä pinta: enintään puolet pois
+  score *= lerp(rainW, [[0.5, 1], [1, .95], [2, .8], [4, .6], [8, .5]]);   // märkä pinta: 1 mm/h −5 %, 4 mm/h −40 %
   const fR = tr ? 1 - 0.15 * tr.share : 1;                                 // varatut treeniradat kaventavat rinteitä: enintään −15 %
   score *= fR;
   return {score: Math.max(1, Math.min(100, Math.round(score))), T, fresh, dry, day, icy, rainNow, vis, visLvl, inCloud, sT, sS, sH, sV, fFresh, frostNight, soft, tr, fR, rainW};
@@ -361,9 +362,9 @@ function facts(c, closed) {
     tr.full.length && `<span class="tr-full" title="Kaikki radat varattu treeneille">⛔ <b>${tr.full.join(", ")} kiinni: treenit</b></span>`,
     tr.part.length && `<span title="Treeneille varatut radat">🚩 <b>${tr.part.join(", ")} varattu</b></span>`,
     tr.side.length && `<span title="Treenit omalla treenirinteellä, yleisön rinne vapaana">🏁 <b>${tr.side.join(", ")} treenirinteellä</b></span>`].filter(Boolean);
-  const warn = [c.rainNow > 0.1 ? "vesisade" : c.rainW > 0.05 && "märkä pinta", c.icy && "jäätävä riski"].filter(Boolean).join(", ");
+  const warn = [c.rainNow > 0.1 ? "vesisade" : c.rainW >= 1 && "märkä pinta", c.icy && "jäätävä riski"].filter(Boolean).join(", ");
   let chips = [`🌡️ <b>${n(c.T)} °C</b>`, `❄️ <b>${snow}</b>`, `👁️ <b>${see}</b>`, time,
-    warn && `${c.rainW > 0.05 ? "🌧️" : "🧊"} <b>${warn}</b>`, ...train].filter(Boolean);
+    warn && `${c.rainNow > 0.1 || c.rainW >= 1 ? "🌧️" : "🧊"} <b>${warn}</b>`, ...train].filter(Boolean);
   if (chips.length > 6) chips = chips.filter(x => x !== time);   // tilaa on kuudelle: kellonaika joustaa
   return chips.map(x => x.startsWith("<span") ? x : `<span>${x}</span>`).join("");
 }
