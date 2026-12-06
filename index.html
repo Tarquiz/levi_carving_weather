@@ -110,7 +110,7 @@ Huipun sää ja pilvien alaraja on laskettu ilmakehän painepinnoilta, ja todell
 // ---- ASETUKSET ----
 const VILLAGE = {lat: 67.805, lon: 24.802, ele: 206};
 const SUMMIT_ELE = 531;
-const LIFTS = [9, 18];   // rinteiden aukiolotunnit: Carvability lasketaan vain näille tunneille (klo 9 = aukeamistunti)
+const LIFTS = [9, 18];   // rinteet aukeavat klo 9.30 ja sulkeutuvat klo 18: Carvability lasketaan tunneille 9–17, klo 18 alkaen näytetään seuraava aamu
 const OPENS = "9.30";    // rinteiden aukeamisaika tekstinä
 const CAMS = [           // id on YouTube-osoitteen v=-osa
   {name: "Levi West", id: "jQrqWYe5Cn4"},
@@ -205,23 +205,27 @@ async function loadRes() {
   }
   return null;
 }
+// Rinteet, joiden vieressä on erillinen vain treeneille varattava rinne. Kun se on auki (true), varaukset ovat siellä
+// eivätkä kavenna yleisön rinnettä: ne näytetään vain tietona ilman rangaistusta. Westin treenirinne on nyt kiinni.
+const OWN_TRAINING_SLOPE = {West: false};
 const toMin = s => +s.slice(0, 2) * 60 + +s.slice(3, 5);
 // Tunnin treenitilanne: montako treenirinteiden avoimista radoista on varattu kilpalaskijoille (null = ei tietoa)
 function training(date, hr) {
   const sl = res?.slopes?.filter(s => s.active && s.days?.[date]);
   if (!sl?.length) return null;
   const m = hr * 60 + 30;   // tunnin puoliväli: klo 9 -tunti osuu 9.30 alkavaan vuoroon
-  let reserved = 0, open = 0; const where = [], full = [], part = [];
+  let reserved = 0, open = 0; const where = [], full = [], part = [], side = [];
   for (const s of sl) {
     const x = s.days[date].find(x => toMin(x.from) <= m && m < toMin(x.to));
     const lanes = x ? x.reserved + x.free + x.freeski : 0;   // suljettuja ratoja ei lasketa
     if (!lanes) continue;
+    if (OWN_TRAINING_SLOPE[s.name]) { if (x.reserved) side.push(`${s.name} ${x.reserved}/${lanes}`); continue; }
     reserved += x.reserved; open += lanes;
     if (x.reserved) where.push(`${s.name} ${x.reserved}/${lanes}`);
     if (x.reserved === lanes) full.push(s.name);                 // kaikki radat treeneillä: rinne kiinni muilta
     else if (x.reserved) part.push(`${s.name} ${x.reserved}/${lanes}`);
   }
-  return {share: open ? reserved / open : 0, reserved, open, where, full, part};
+  return {share: open ? reserved / open : 0, reserved, open, where, full, part, side};
 }
 
 function carvability(h, i, hr, top, vil, cloud, tr) {
@@ -316,9 +320,10 @@ function facts(c, closed) {
   const see = !vl ? "ei tietoa" : `<span class="vis" aria-hidden="true">${VIS_LEVELS.map((_, k) =>
       `<i${k >= c.visLvl ? ` style="background:${vl.col}"` : ""}></i>`).reverse().join("")}</span>${vl.name}${c.inCloud && c.visLvl === 2 ? ", pilvessä" : ""}`;
   const time = closed ? "" : "🕘 <b>" + (c.sH >= 95 ? "tuore tamppaus" : c.sH >= 75 ? "rinne kulunut" : c.sH >= 45 ? "kumpareet tulossa" : "laskettu puhki") + "</b>";
-  const tr = c.tr, train = !tr ? [] : !tr.reserved ? ["🚩 <b>ei ratavarauksia</b>"] : [
+  const tr = c.tr, train = !tr ? [] : !tr.reserved && !tr.side.length ? ["🚩 <b>ei ratavarauksia</b>"] : [
     tr.full.length && `<span class="tr-full" title="Kaikki radat varattu treeneille">⛔ <b>${tr.full.join(", ")} kiinni: treenit</b></span>`,
-    tr.part.length && `<span title="Treeneille varatut radat">🚩 <b>${tr.part.join(", ")} varattu</b></span>`].filter(Boolean);
+    tr.part.length && `<span title="Treeneille varatut radat">🚩 <b>${tr.part.join(", ")} varattu</b></span>`,
+    tr.side.length && `<span title="Treenit omalla treenirinteellä, yleisön rinne vapaana">🏁 <b>${tr.side.join(", ")} treenirinteellä</b></span>`].filter(Boolean);
   const warn = [c.rainNow > 0.1 && "vesisade", c.icy && "jäätävä riski"].filter(Boolean).join(", ");
   let chips = [`🌡️ <b>${n(c.T)} °C</b>`, `❄️ <b>${snow}</b>`, `👁️ <b>${see}</b>`, time,
     warn && `${c.rainNow > 0.1 ? "🌧️" : "🧊"} <b>${warn}</b>`, ...train].filter(Boolean);
@@ -474,7 +479,7 @@ async function load() {
       const pts = levels(h, i), top = summit(pts), vil = {t: h.temperature_2m[i], s: h.wind_speed_10m[i], d: h.wind_direction_10m[i]};
       entries.push({t, hr, date: new Date(t.slice(0, 10) + "T12:00"), code: h.weather_code[i], day: h.is_day[i] === 1,
         top, vil, cloud: cloudBase(pts), cv: null});
-      entries.at(-1).cv = hr < LIFTS[0] || hr > LIFTS[1] ? {closed: true}
+      entries.at(-1).cv = hr < LIFTS[0] || hr >= LIFTS[1] ? {closed: true}
         : carvability(h, i, hr, top, vil, entries.at(-1).cloud, training(t.slice(0, 10), hr));
     });
     // Suljetuille tunneille liitetään seuraavan aukeamisen (klo 9) Carvability

@@ -45,4 +45,5 @@ Levin treeniratojen varaukset vaikuttavat Carvabilityyn ja näkyvät mittarin te
 - Lähde: FISSI Lanes -ratavarauskalenteri (https://levi.lanes.fissi.fi/, julkinen vain luku -näkymä). Talteen otetaan vain ratojen määrät, ei seurojen nimiä.
 - GitHub Actions (`.github/workflows/ratavaraukset.yml`) ajaa `scripts/ratavaraukset.py`-skriptin tunnin välein klo 6.15–21.15 ja tallentaa `ratavaraukset.json`-tiedoston repoon (commit vain, jos varaukset muuttuivat). Sivu lukee tiedoston.
 - Laskenta: tunnin osuus = varatut radat / treenirinteiden avoimet radat (varattu + vapaa + free ski, suljettuja ei lasketa). Carvability kerrotaan luvulla 1 − 0,15 × osuus, eli kaikki radat varattuina −15 %.
+- Levi Westin vieressä on erillinen vain treeneille varattava rinne (6.12.2026 kiinni). Kun se aukeaa, vaihdetaan `index.html`:ssä `OWN_TRAINING_SLOPE = {West: true}`: Westin varaukset näytetään silloin tietona (🏁) eivätkä laske Carvabilityä. Jatkossa tämän voisi lukea automaattisesti Rinnetilanne-idean `rinteet.json`-tiedostosta.
 - Mietittävää jatkossa: rangaistuksen suuruus (nyt enintään 15 %) ja pitäisikö kokonaan varatun rinteen (esim. West 3/3) rangaista enemmän.
