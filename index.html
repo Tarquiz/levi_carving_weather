@@ -45,6 +45,8 @@ h2{font-weight:500;font-size:1.5rem;margin:48px 0 8px}
 .cam figcaption{padding:6px 12px;display:flex;justify-content:space-between;gap:8px}
 a{color:var(--link)}
 footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
+.cbinfo{margin-bottom:10px;color:var(--ink)}.cbinfo summary{cursor:pointer;color:var(--link);font-weight:600}
+.cbinfo ul{margin:6px 0;padding-left:1.2em;line-height:1.4}.cbinfo li{margin:3px 0}.cbinfo p{margin:6px 0}
 /* Carvability-mittari */
 /* Korkeus pysyy samana tekstin pituudesta riippumatta: otsikolle varataan aina kaksi riviä,
    ja tekijöille kiinteä kolmen rivin ja kahden sarakkeen ruudukko (enintään viisi tietoa), joten sivu ei pompi. */
@@ -116,8 +118,22 @@ footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
 </section>
 
 <footer>
+<details class="cbinfo"><summary>ℹ️ Mitä Carvability (CB) ottaa huomioon?</summary>
+<p>CB kertoo asteikolla 1–100, kuinka hyvin rinteessä pääsee kanttaamaan. Kova, tasainen ja juuri tampattu rinne on paras.</p>
+<ul>
+<li>🌡️ <b>Lämpötila</b> (huipun ja kylän keskiarvo): pakkanen pitää rinteen kovana, eikä kovaa pakkasta rangaista. Plussakeli pehmentää. Jos yöllä on ollut pakkasta, rinne kestää aamulla lievää plussaakin.</li>
+<li>❄️ <b>Lumi</b>: pitkään ilman uutta lunta pysynyt pohja on kovaa ja hyvää. Yöllä satanut lumi on tampattuna aamulla vielä hyvää, mutta kuluu nopeasti. Päivän aikana sataessa pinta pehmenee.</li>
+<li>🕘 <b>Kellonaika</b>: rinne kuluu päivän mittaan, aamulla hitaasti ja iltapäivällä nopeammin. Perusolosuhteissa CB on klo 18 noin 30. Pehmeä rinne kuluu nopeammin, kova pakkanen hidastaa kulumista.</li>
+<li>👁️ <b>Näkyvyys</b>: hyvä, kohtalainen, huono tai sumu. Pilvessä oleva huippu heikentää näkyvyyttä.</li>
+<li>🧊 <b>Jäätävä riski</b>: suojasää tai vesisade, jota seuraa pakkanen, tekee rinteestä jäisen.</li>
+<li>🌧️ <b>Vesisade</b>: alle 1 mm tunnissa ei juuri haittaa, kova sade heikentää selvästi. Vaikutus hiipuu muutamassa tunnissa.</li>
+<li>🚩 <b>Treenit ja rinnetilanne</b> näytetään tietona, mutta ne eivät vaikuta CB:hen, koska vapaita rinteitä on aina tarjolla.</li>
+</ul>
+<p>Kun rinteet ovat kiinni (klo 18–9.30), mittari näyttää seuraavan aamun CB:n.</p>
+</details>
 Ennuste: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0), MET Nordic -malli.
 Huipun sää ja pilvien alaraja on laskettu ilmakehän painepinnoilta, ja todellinen tuuli laella voi poiketa niistä. Kamerat: Levi Ski Resort / YouTube.
+Ratavaraukset: <a href="https://levi.lanes.fissi.fi/" target="_blank" rel="noopener">FISSI Lanes</a>. Rinnetilanne: <a href="https://www.levi.fi/laskettelu-ja-hiihto/rinteet-ja-hissit/" target="_blank" rel="noopener">levi.fi</a>.
 </footer>
 </main>
 
