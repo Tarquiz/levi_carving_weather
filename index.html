@@ -192,7 +192,33 @@ const lerp = (x, pts) => { // paloittain lineaarinen käyrä [[x, y], ...]
 };
 const sum = (a, i0, i1) => a.slice(Math.max(0, i0), i1 + 1).reduce((s, x) => s + (ok(x) ? x : 0), 0);
 
-function carvability(h, i, hr, top, vil, cloud) {
+// Treeniratojen varaukset (FISSI Lanes -kalenteri, GitHub Actions hakee tunnin välein tiedostoon ratavaraukset.json)
+const RES_URL = "https://raw.githubusercontent.com/Tarquiz/levi_carving_weather/main/ratavaraukset.json";
+let res = null;
+async function loadRes() {
+  for (const u of [RES_URL, "ratavaraukset.json"]) {
+    try { const r = await fetch(u + "?t=" + Date.now(), {cache: "no-store"}); if (r.ok) return await r.json(); } catch {}
+  }
+  return null;
+}
+const toMin = s => +s.slice(0, 2) * 60 + +s.slice(3, 5);
+// Tunnin treenitilanne: montako treenirinteiden avoimista radoista on varattu kilpalaskijoille (null = ei tietoa)
+function training(date, hr) {
+  const sl = res?.slopes?.filter(s => s.active && s.days?.[date]);
+  if (!sl?.length) return null;
+  const m = hr * 60 + 30;   // tunnin puoliväli: klo 9 -tunti osuu 9.30 alkavaan vuoroon
+  let reserved = 0, open = 0; const where = [];
+  for (const s of sl) {
+    const x = s.days[date].find(x => toMin(x.from) <= m && m < toMin(x.to));
+    const lanes = x ? x.reserved + x.free + x.freeski : 0;   // suljettuja ratoja ei lasketa
+    if (!lanes) continue;
+    reserved += x.reserved; open += lanes;
+    if (x.reserved) where.push(`${s.name} ${x.reserved}/${lanes}`);
+  }
+  return {share: open ? reserved / open : 0, reserved, open, where};
+}
+
+function carvability(h, i, hr, top, vil, cloud, tr) {
   const T = ok(top.t) && ok(vil.t) ? (top.t + vil.t) / 2 : vil.t;           // rinteen keskilämpötila
   const open = i - (hr - LIFTS[0]);                                        // hissien aukeamistunti
   const fresh = sum(h.snowfall, open - 24, open - 1);                      // lumi edellisen vuorokauden aikana (cm)
@@ -224,7 +250,9 @@ function carvability(h, i, hr, top, vil, cloud) {
   const icy = (max24 > 2 || rain24 > 0.3) && ok(T) && T < -1;               // selvä suojasää ja sen jälkeen pakkanen
   if (icy) score *= 0.6;
   if (rainNow > 0.1) score *= 0.5;
-  return {score: Math.max(1, Math.min(100, Math.round(score))), T, fresh, dry, day, icy, rainNow, vis, visLvl, inCloud, sT, sS, sH, sV, fFresh, frostNight, soft};
+  const fR = tr ? 1 - 0.15 * tr.share : 1;                                 // varatut treeniradat kaventavat rinteitä: enintään −15 %
+  score *= fR;
+  return {score: Math.max(1, Math.min(100, Math.round(score))), T, fresh, dry, day, icy, rainNow, vis, visLvl, inCloud, sT, sS, sH, sV, fFresh, frostNight, soft, tr, fR};
 }
 
 const CV_LABELS = [
@@ -270,7 +298,7 @@ function drawGauge(c) {
   $("cvFacts").innerHTML = facts(shown, closed);
 }
 
-// Tekijärivi: enintään viisi lyhyttä tietoa, jotka mahtuvat kahteen sarakkeeseen ilman vieritystä
+// Tekijärivi: enintään kuusi lyhyttä tietoa, jotka mahtuvat kahteen sarakkeeseen ilman vieritystä
 function facts(c, closed) {
   const snow = (c.fresh >= 0.5 ? `${n(c.fresh)} cm eilen` : c.dry >= 7 ? `ei lunta ${c.dry >= 14 ? "2+ vk" : c.dry + " pv"}` : "kova pohja")
     + (c.day >= 0.5 ? ` + ${n(c.day)} tänään` : c.fresh >= 3 ? ", pehmeä" : "");
@@ -279,8 +307,11 @@ function facts(c, closed) {
       `<i${k >= c.visLvl ? ` style="background:${vl.col}"` : ""}></i>`).reverse().join("")}</span>${vl.name}${c.inCloud && c.visLvl === 2 ? ", pilvessä" : ""}`;
   const time = closed ? "💤 <b>rinteet nyt kiinni</b>"
     : "🕘 <b>" + (c.sH >= 95 ? "tuore tamppaus" : c.sH >= 75 ? "rinne kulunut" : c.sH >= 45 ? "kumpareet tulossa" : "laskettu puhki") + "</b>";
+  const train = !c.tr ? "" : c.tr.reserved
+    ? `<span title="Varatut treeniradat: ${c.tr.where.join(", ")}">🚩 <b>treenit: ${c.tr.where.join(", ")}</b></span>`
+    : `<span>🚩 <b>ei ratavarauksia</b></span>`;
   const warn = [c.rainNow > 0.1 && "vesisade", c.icy && "jäätävä riski"].filter(Boolean).join(", ");
-  return `<span>🌡️ <b>${n(c.T)} °C</b></span><span>❄️ <b>${snow}</b></span><span>👁️ <b>${see}</b></span><span>${time}</span>` +
+  return `<span>🌡️ <b>${n(c.T)} °C</b></span><span>❄️ <b>${snow}</b></span><span>👁️ <b>${see}</b></span><span>${time}</span>${train}` +
     (warn ? `<span>${c.rainNow > 0.1 ? "🌧️" : "🧊"} <b>${warn}</b></span>` : "");
 }
 
@@ -419,7 +450,8 @@ const helsinkiNow = () => new Intl.DateTimeFormat("sv-SE", {timeZone: "Europe/He
 
 async function load() {
   try {
-    const r = await fetch(API);
+    const [r, rv] = await Promise.all([fetch(API), loadRes()]);
+    res = rv || res;
     if (!r.ok) throw new Error("HTTP " + r.status);
     const h = (await r.json()).hourly;
     const keep = entries.length ? entries[sel]?.t : null;
@@ -432,7 +464,7 @@ async function load() {
       entries.push({t, hr, date: new Date(t.slice(0, 10) + "T12:00"), code: h.weather_code[i], day: h.is_day[i] === 1,
         top, vil, cloud: cloudBase(pts), cv: null});
       entries.at(-1).cv = hr < LIFTS[0] || hr > LIFTS[1] ? {closed: true}
-        : carvability(h, i, hr, top, vil, entries.at(-1).cloud);
+        : carvability(h, i, hr, top, vil, entries.at(-1).cloud, training(t.slice(0, 10), hr));
     });
     // Suljetuille tunneille liitetään seuraavan aukeamisen (klo 9) Carvability
     entries.forEach((e, k) => {

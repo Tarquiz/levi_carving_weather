@@ -10,13 +10,6 @@ Huipun tuuli otetaan mukaan Carvability-laskentaan.
 - Huipun tuulennopeus (m/s) on jo valmiiksi haettu sivulle (sääkuvan rengas), joten tietoa ei tarvitse hakea erikseen.
 - Mietittävää: mistä tuulennopeudesta rangaistus alkaa (esim. 10 m/s?), onko se kerroin vai osa perusosaa ja näytetäänkö tuuli mittarin tekijärivillä (💨).
 
-### Ratavaraukset: treenaajat rinteissä
-Tarkistetaan Levin ratavarauskalenterista, onko seuraavana päivänä rinteissä varattuja harjoitusratoja (kilpalaskijoiden treenit).
-- Tieto haetaan edellisen päivän iltana.
-- Varaukset näytetään sivulla, esimerkiksi omana rivinään Carvability-mittarin alla: mikä rinne ja mihin aikaan.
-- Mahdollinen vaikutus Carvabilityyn: varattu rinne on pois yleisestä käytöstä tai kapeampi.
-- Mietittävää: mistä kalenteri löytyy ja voiko sen lukea sivulta suoraan. Selaimessa toimiva sivu ei välttämättä saa hakea toisen sivuston tietoja suoraan, joten haku voi vaatia esimerkiksi ajastetun GitHub Actions -ajon, joka tallentaa varaukset repoon tiedostoksi.
-
 ### Rinnetilanne: mitkä rinteet ovat auki
 Haetaan Levin sivuilta rinteiden ja hissien tilatieto ja näytetään sivulla, mitkä rinteet ovat auki ja mitkä kiinni.
 - Näytetään esimerkiksi tiivis lista tai yhteenveto Carvability-mittarin alla: "Auki 38/43 rinnettä", ja avattavana listana rinteet nimineen ja tiloineen (🟢 auki / 🔴 kiinni).
@@ -46,3 +39,10 @@ Havainto **4.12.2026 klo 17.04 (UTC+2)**: sivu näytti Carvabilityksi **52**, mu
 ## Työn alla
 
 ## Tehty
+
+### Ratavaraukset: treenaajat rinteissä (6.12.2026)
+Levin treeniratojen varaukset vaikuttavat Carvabilityyn ja näkyvät mittarin tekijärivillä (🚩 "treenit: Glacier 4/6" tai "ei ratavarauksia").
+- Lähde: FISSI Lanes -ratavarauskalenteri (https://levi.lanes.fissi.fi/, julkinen vain luku -näkymä). Talteen otetaan vain ratojen määrät, ei seurojen nimiä.
+- GitHub Actions (`.github/workflows/ratavaraukset.yml`) ajaa `scripts/ratavaraukset.py`-skriptin tunnin välein klo 6.15–21.15 ja tallentaa `ratavaraukset.json`-tiedoston repoon (commit vain, jos varaukset muuttuivat). Sivu lukee tiedoston.
+- Laskenta: tunnin osuus = varatut radat / treenirinteiden avoimet radat (varattu + vapaa + free ski, suljettuja ei lasketa). Carvability kerrotaan luvulla 1 − 0,15 × osuus, eli kaikki radat varattuina −15 %.
+- Mietittävää jatkossa: rangaistuksen suuruus (nyt enintään 15 %) ja pitäisikö kokonaan varatun rinteen (esim. West 3/3) rangaista enemmän.
