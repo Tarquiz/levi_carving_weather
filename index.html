@@ -112,6 +112,7 @@ const VILLAGE = {lat: 67.805, lon: 24.802, ele: 206};
 const SUMMIT_ELE = 531;
 const LIFTS = [9, 18];   // rinteet aukeavat klo 9.30 ja sulkeutuvat klo 18: Carvability lasketaan tunneille 9–17, klo 18 alkaen näytetään seuraava aamu
 const OPENS = "9.30";    // rinteiden aukeamisaika tekstinä
+const hrTxt = hr => hr === LIFTS[0] ? OPENS : hr + ".00";   // aukeamistunti näytetään klo 9.30, muut tasatunteina
 const CAMS = [           // id on YouTube-osoitteen v=-osa
   {name: "Levi West", id: "jQrqWYe5Cn4"},
   {name: "Eturinne – Glacier Express", id: "Wr9b5aYA4mI"},
@@ -236,6 +237,8 @@ function carvability(h, i, hr, top, vil, cloud, tr) {
   while (open - 24 * (dry + 1) >= 0 && sum(h.snowfall, open - 24 * (dry + 1), open - 24 * dry - 1) < 1) dry++;
   if (open - 24 * (dry + 1) < 0) dry = Math.max(dry, 14);                  // ei lunta koko haetulla jaksolla
   const day = sum(h.snowfall, open, i);                                    // päivän aikana satanut (cm)
+  // Vesisade kastelee pinnan, joka ei kuivu heti: rangaistus hiipuu muutaman tunnin aikana
+  const rainW = [1, 1, .85, .7, .5, .3, .15].reduce((a, w, k) => a + w * (ok(h.rain[i - k]) ? h.rain[i - k] : 0), 0);
   const rainNow = sum(h.rain, i - 1, i), rain24 = sum(h.rain, i - 24, i);
   const max24 = Math.max(...h.temperature_2m.slice(Math.max(0, i - 24), i + 1).filter(ok));
   const nightMin = Math.min(...h.temperature_2m.slice(Math.max(0, open - 11), open).filter(ok)); // klo 22–08
@@ -259,10 +262,10 @@ function carvability(h, i, hr, top, vil, cloud, tr) {
   let score = (0.5 * sT + 0.3 * sS + 0.2 * sV) * fH * fFresh;
   const icy = (max24 > 2 || rain24 > 0.3) && ok(T) && T < -1;               // selvä suojasää ja sen jälkeen pakkanen
   if (icy) score *= 0.6;
-  if (rainNow > 0.1) score *= 0.5;
+  score *= lerp(rainW, [[0.05, 1], [0.3, .5]]);                            // märkä pinta: enintään puolet pois
   const fR = tr ? 1 - 0.15 * tr.share : 1;                                 // varatut treeniradat kaventavat rinteitä: enintään −15 %
   score *= fR;
-  return {score: Math.max(1, Math.min(100, Math.round(score))), T, fresh, dry, day, icy, rainNow, vis, visLvl, inCloud, sT, sS, sH, sV, fFresh, frostNight, soft, tr, fR};
+  return {score: Math.max(1, Math.min(100, Math.round(score))), T, fresh, dry, day, icy, rainNow, vis, visLvl, inCloud, sT, sS, sH, sV, fFresh, frostNight, soft, tr, fR, rainW};
 }
 
 const CV_LABELS = [
@@ -292,7 +295,7 @@ function drawGauge(c, e) {
   const closed = c.closed, shown = closed ? c.next : c;
   $("cvTitle").textContent = !closed ? "Carvability" : "💤 Rinteet kiinni · avauksen ennuste";
   // Mittarin alla oleva merkki kertoo, mihin hetkeen lukema kuuluu: suljettuna seuraava avaus korostettuna
-  g.querySelector(".when text").textContent = !closed ? `KLO ${e?.hr ?? ""}` : !c.next ? "KIINNI"
+  g.querySelector(".when text").textContent = !closed ? `KLO ${e ? hrTxt(e.hr) : ""}` : !c.next ? "KIINNI"
     : `${c.nextToday ? "TÄNÄÄN" : "HUOMENNA"} ${OPENS}`;
   $("carve").classList.toggle("closed", !!closed);
   if (!shown) {   // ei ennustetta seuraavalle aamulle (viimeisen päivän ilta)
@@ -324,9 +327,9 @@ function facts(c, closed) {
     tr.full.length && `<span class="tr-full" title="Kaikki radat varattu treeneille">⛔ <b>${tr.full.join(", ")} kiinni: treenit</b></span>`,
     tr.part.length && `<span title="Treeneille varatut radat">🚩 <b>${tr.part.join(", ")} varattu</b></span>`,
     tr.side.length && `<span title="Treenit omalla treenirinteellä, yleisön rinne vapaana">🏁 <b>${tr.side.join(", ")} treenirinteellä</b></span>`].filter(Boolean);
-  const warn = [c.rainNow > 0.1 && "vesisade", c.icy && "jäätävä riski"].filter(Boolean).join(", ");
+  const warn = [c.rainNow > 0.1 ? "vesisade" : c.rainW > 0.05 && "märkä pinta", c.icy && "jäätävä riski"].filter(Boolean).join(", ");
   let chips = [`🌡️ <b>${n(c.T)} °C</b>`, `❄️ <b>${snow}</b>`, `👁️ <b>${see}</b>`, time,
-    warn && `${c.rainNow > 0.1 ? "🌧️" : "🧊"} <b>${warn}</b>`, ...train].filter(Boolean);
+    warn && `${c.rainW > 0.05 ? "🌧️" : "🧊"} <b>${warn}</b>`, ...train].filter(Boolean);
   if (chips.length > 6) chips = chips.filter(x => x !== time);   // tilaa on kuudelle: kellonaika joustaa
   return chips.map(x => x.startsWith("<span") ? x : `<span>${x}</span>`).join("");
 }
@@ -404,8 +407,8 @@ function show(i) {
   if (!e) return;
   draw(e);
   drawGauge(e.cv, e);
-  $("whenTxt").textContent = `klo ${e.hr}.00`;
-  $("strip").setAttribute("aria-valuetext", `${DAYS[e.date.getDay()]} ${e.date.getDate()}.${e.date.getMonth() + 1}. klo ${e.hr}.00`);
+  $("whenTxt").textContent = `klo ${hrTxt(e.hr)}`;
+  $("strip").setAttribute("aria-valuetext", `${DAYS[e.date.getDay()]} ${e.date.getDate()}.${e.date.getMonth() + 1}. klo ${hrTxt(e.hr)}`);
   const day = e.t.slice(0, 10);
   [...$("track").children].forEach(b => b.classList.toggle("on", b.dataset.day === day));
 }
