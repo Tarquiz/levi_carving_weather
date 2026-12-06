@@ -421,8 +421,7 @@ function weatherIcon(code, day) {
 const Y_TOP = 135, Y_BASE = 470;   // huipun ja kylän korkeus kuvassa
 const altY = m => Y_BASE - (m - VILLAGE.ele) / (SUMMIT_ELE - VILLAGE.ele) * (Y_BASE - Y_TOP);
 function draw(e) {
-  const cb = e.cloud, shown = e.cv.closed ? e.cv.next : e.cv;
-  const col = shown ? cvLabel(shown.score)[2] : "#888780";
+  const cb = e.cloud;
   // Pilvien alaraja: ohut katkoviiva oikealla korkeudella, ei täytettyä pilveä
   let cloud = "", cloudTxt = "ei matalia pilviä";
   if (cb !== null && cb <= VILLAGE.ele + 20) cloudTxt = "pilvet maan rajassa";
@@ -434,7 +433,6 @@ function draw(e) {
   $("scene").innerHTML = `
     <path d="M0 470 C67 461 112 392 169 300 C225 204 281 139 360 135 C439 139 495 204 551 300 C608 392 652 461 720 470"
       fill="none" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/>
-    <path d="M318 146 C340 139 380 139 402 146 C440 270 478 380 512 470 L208 470 C242 380 280 270 318 146Z" fill="${col}" fill-opacity=".3" stroke="${col}" stroke-width="4" stroke-linejoin="round"/>
     ${cloud}
     <g transform="translate(10 4) scale(.8)">${weatherIcon(e.code, e.day)}</g>
     <text x="20" y="170" font-size="22" style="fill:var(--mut)">${cloudTxt}</text>
