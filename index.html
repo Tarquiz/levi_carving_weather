@@ -21,8 +21,8 @@ h1{margin:0;font-weight:500;font-size:2rem;line-height:1.1}
 #scene .tmp{fill:var(--temp);font-weight:600}
 .scenewrap{position:relative}
 .jump{justify-content:center;margin-top:4px;display:flex;gap:8px;white-space:nowrap}
-.jump button{font:600 1.05rem "Barlow Condensed",system-ui,sans-serif;border:0;border-radius:999px;padding:7px 16px;background:var(--link);color:#fff;cursor:pointer;box-shadow:0 2px 8px #0003}
-.jump button.now{background:var(--card);color:var(--ink)}
+.jump button{font:600 1.05rem "Barlow Condensed",system-ui,sans-serif;border:0;border-radius:999px;padding:7px 16px;background:var(--card);color:var(--ink);cursor:pointer;box-shadow:0 2px 8px #0003}
+.jump button.on{background:var(--link);color:#fff}
 .jump button[hidden]{display:none}
 #when{text-align:center;margin-top:4px;padding-left:52px}
 #when span{display:inline-block;background:var(--card);border:1px solid var(--sel);border-bottom:0;border-radius:8px 8px 0 0;padding:4px 18px;font-size:1.15rem;position:relative}
@@ -106,7 +106,7 @@ footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
 <details id="slopes" hidden><summary id="slopesSum"></summary><div id="slopesBody"></div></details>
 <div class="scenewrap">
 <svg id="scene" viewBox="0 0 720 480" role="img" aria-label="Levitunturin huipun ja kylän sää valitulla tunnilla"></svg>
-<div class="jump"><button id="jumpNow" class="now" hidden>↩ Nyt</button><button id="jumpAm" hidden></button></div>
+<div class="jump"><button id="jumpNow">Nyt</button><button id="jumpD1" hidden>Huomenna</button><button id="jumpD2" hidden>Ylihuomenna</button></div>
 </div>
 
 <div id="when"><span id="whenTxt">–</span></div>
@@ -514,20 +514,23 @@ function show(i) {
 }
 // Pikanapit tunturikuvassa: suoraan seuraavaan aamuun klo 9.30 (valitusta tunnista eteenpäin) ja takaisin nykyhetkeen
 let nowIdx = -1;
+// Päivänapit: Nyt hyppää nykyhetkeen, kahden seuraavan päivän napit (viikonpäivä + 9.30) rinteiden avaukseen. Valitun päivän nappi korostetaan.
+const dayPlus = n => { const d = new Date(helsinkiNow().slice(0, 10) + "T12:00"); d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 function updateJump() {
-  const k = entries.findIndex((x, j) => j > sel && x.hr === LIFTS[0]), b = $("jumpAm");
-  b.hidden = k < 0;
-  if (k >= 0) {
-    const x = entries[k], d = x.t.slice(0, 10), today = helsinkiNow().slice(0, 10), tm = new Date(today + "T12:00");
-    tm.setDate(tm.getDate() + 1);
-    const tom = `${tm.getFullYear()}-${String(tm.getMonth() + 1).padStart(2, "0")}-${String(tm.getDate()).padStart(2, "0")}`;
-    b.textContent = `☀️ ${d === today ? "Tänään" : d === tom ? "Huomenna" : DAYS[x.date.getDay()]} ${OPENS} →`;
-    b.dataset.k = k;
-  }
-  $("jumpNow").hidden = nowIdx < 0 || sel === nowIdx;
+  const selDay = entries[sel]?.t.slice(0, 10);
+  $("jumpNow").hidden = nowIdx < 0;
+  $("jumpNow").classList.toggle("on", selDay === dayPlus(0));
+  [1, 2].forEach(n => {
+    const b = $("jumpD" + n), d = dayPlus(n), k = entries.findIndex(x => x.t.slice(0, 10) === d && x.hr === LIFTS[0]);
+    b.hidden = k < 0; b.dataset.k = k;
+    if (k >= 0) b.textContent = `${n === 1 ? "Huomenna" : DAYS[entries[k].date.getDay()]} ${OPENS}`;
+    b.classList.toggle("on", selDay === d);
+  });
 }
-$("jumpAm").onclick = () => { stop(); select(+$("jumpAm").dataset.k); };
 $("jumpNow").onclick = () => { stop(); select(nowIdx); };
+$("jumpD1").onclick = () => { stop(); select(+$("jumpD1").dataset.k); };
+$("jumpD2").onclick = () => { stop(); select(+$("jumpD2").dataset.k); };
 const select = i => place(Math.round(i), true);
 
 // Palkkia voi raahata mistä kohtaa tahansa; keskimmäinen tunti on aina näytettävä sää
