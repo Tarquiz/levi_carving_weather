@@ -27,6 +27,14 @@ Havainto **4.12.2026 klo 17.04 (UTC+2)**: sivu näytti Carvabilityksi **52**, mu
 - Korjausvaihtoehtoja: (1) rinne- tai aluekohtainen kerroin (esim. West, eturinne, South), (2) tuulen suunnan huomioiminen: tuuli rinteen suuntaan rankaisee enemmän (liittyy ideaan *Tuulen vaikutus Carvabilityyn*), (3) illan kulumisen rankaisu kovemmin kuin nyt (klo 17 kerroin on 0,56).
 - Mietittävää: näytetäänkö yksi arvo vai oma arvo per alue, ja kerätäänkö lisää omia havaintoja (aika, rinne, sivun arvo, oma arvio), jotta laskentaa voi kalibroida. Tämä havainto on ensimmäinen kalibrointipiste.
 
+### Sumu rinnekameroista Carvabilityyn
+Rinnekameroiden kuvasta mitataan, kuinka sumuista rinteessä on juuri nyt, ja sumu laskee CB:tä (esim. 10–20 %: tasainen valo ja huono näkyvyys haittaavat, vaikka rinne olisi hyvä). Korjaa Open-Meteon näkyvyys- ja pilviennustetta vain nykyhetkelle; huomisaamuun kamera ei kerro mitään.
+- **Testattu 9.12.2026:** YouTube päivittää liveistä esikatselukuvan noin 5 min välein (`https://i.ytimg.com/vi/<id>/maxresdefault_live.jpg`, 1280×720). Haku on tavallinen kuvan lataus, ei botti-tarkistusta. Klo 12.46 kuvat olivat 0–4 min vanhoja.
+- **Mittaus:** verrataan kaukaisen alueen kontrastia (esim. tunturin laki, kaukainen metsänraja) lähellä olevan metsän kontrastiin. Sumu himmentää kaukaisia kohteita eniten, joten suhde ei riipu valaistuksesta. Lumisateisena päivänä suhde oli West 0,49, Gondolin ala-asema 0,53, South Point 0,76 (kaukoalueella katuvalot, rajaus korjattava). Kirkkaalla säällä suhde on lähempänä 1:tä.
+- Kuva, jossa lähetys on poikki ("stream is down", lähes musta kuva), tunnistetaan ja jätetään pois. Mittausalueet rajataan kameroittain käsin; jos kamera kääntyy tai zoomaa, alue pitää tarkistaa.
+- **Tuoreus on ongelma:** selain ei voi lukea YouTuben kuvia (ei CORS-lupaa), ja GitHub Actionsin tunnin ajastus käynnistyi vain 5 kertaa 6.–9.12. Vaihtoehdot: (1) ilmainen Cloudflare Worker välittää kuvan CORS-otsakkeella ja sivu laskee sumun itse avattaessa (oikeasti live, vaatii käyttäjän oman Cloudflare-tilin), tai (2) Actions laskee sumun `sumu.json`-tiedostoon (ei uutta tiliä, mutta tieto usein tunteja vanhaa).
+- Mietittävää: raja-arvot vaativat muutaman päivän kuvia myös kirkkaalta säältä; kaamoksessa pimeällä mittaus toimii vain valaistuilla rinteillä; lumisade ja huurtunut linssi näyttävät sumulta. Vaihtoehtona kontrastille tekoäly (esim. Claude) arvioi kuvan, mutta vaatii API-avaimen ja maksaa vähän.
+
 ## Työn alla
 
 ## Tehty
