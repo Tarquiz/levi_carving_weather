@@ -468,7 +468,7 @@ function drawGauge(c, e) {
   g.querySelector(".num").textContent = shown.score;
   g.setAttribute("aria-label", `Carvability ${shown.score}/100${closed ? ", seuraavan aamun ennuste" : ""}`);
   const [, txt, col] = cvLabel(shown.score);
-  $("cvLabel").textContent = !closed && e?.hr === LIFTS[1] ? "Päivä IhQ" : txt;   // klo 18 päivän päätös, CB:stä riippumatta
+  $("cvLabel").textContent = !closed && e?.hr === LIFTS[1] ? "Päivä Ihku" : txt;   // klo 18 päivän päätös, CB:stä riippumatta
   $("cvLabel").style.color = col;
   $("cvFacts").innerHTML = facts(shown, closed);
   meters(shown);
