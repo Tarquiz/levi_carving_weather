@@ -35,6 +35,14 @@ Rinnekameroiden kuvasta mitataan, kuinka sumuista rinteessä on juuri nyt, ja su
 - **Tuoreus on ongelma:** selain ei voi lukea YouTuben kuvia (ei CORS-lupaa), ja GitHub Actionsin tunnin ajastus käynnistyi vain 5 kertaa 6.–9.12. Vaihtoehdot: (1) ilmainen Cloudflare Worker välittää kuvan CORS-otsakkeella ja sivu laskee sumun itse avattaessa (oikeasti live, vaatii käyttäjän oman Cloudflare-tilin), tai (2) Actions laskee sumun `sumu.json`-tiedostoon (ei uutta tiliä, mutta tieto usein tunteja vanhaa).
 - Mietittävää: raja-arvot vaativat muutaman päivän kuvia myös kirkkaalta säältä; kaamoksessa pimeällä mittaus toimii vain valaistuilla rinteillä; lumisade ja huurtunut linssi näyttävät sumulta. Vaihtoehtona kontrastille tekoäly (esim. Claude) arvioi kuvan, mutta vaatii API-avaimen ja maksaa vähän.
 
+### Rinnetilanne päivittymään useammin
+Rinnetilanne (`rinteet.json`) haetaan levi.fi:stä GitHub Actionsilla, mutta GitHubin ajastus on epäluotettava: 6.–9.12.2026 tunnin välein ajastettu ajo käynnistyi vain 5 kertaa, osa tunteja myöhässä (esim. klo 4.37). Siksi sivu näytti päivälläkin "Rinteet auki 0/49". Auki olevien rinteiden määrä on toistaiseksi poistettu sivulta (9.12.2026), ja näkyvissä ovat vain huomautukset suljetuista rinteistä.
+- **Ulkoinen ajastin (suositus):** ilmainen palvelu (esim. cron-job.org) käynnistää työnkulun 30 min välein GitHubin rajapinnalla (`workflow_dispatch`), jonka GitHub ajaa heti toisin kuin ajastetut. Käyttäjä luo itse GitHubiin avaimen (fine-grained token vain tähän repoon, oikeus Actions: read and write) ja cron-job.org-tilin; Claude antaa ohjeet ja asetukset.
+- **Vanhentuneen tiedon merkintä:** jos tieto on rinteiden aukioloaikana yli 2 h vanha, rivi näyttää "tieto klo 4.37, voi olla vanhentunut" eikä yöllistä "0/49 auki".
+- Vaihtoehto: Clauden pilviajastus hakee tiedot tunnin välein (raskas ja kallis pieneen tehtävään).
+- Suora haku sivulta ei onnistu: levi.fi lataa tiedot kirjautumista vaativasta rajapinnasta, joten tarvitaan selaimella sivun avaava ajo.
+- Kun haku on luotettava, auki olevien rinteiden määrä ("Rinteet auki X/49 · hissit") palautetaan näkyviin.
+
 ## Työn alla
 
 ## Tehty

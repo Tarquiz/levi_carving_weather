@@ -273,15 +273,14 @@ function applySlopes() {
   if (!sd?.slopes?.length) { box.hidden = true; return; }
   const by = Object.fromEntries(sd.slopes.map(s => [s.name, s]));
   for (const [k, names] of Object.entries(PUBLIC_SLOPES)) OWN_TRAINING_SLOPE[k] = names.some(n => by[n]?.status === "open");
-  const open = sd.slopes.filter(s => s.status === "open"), lifts = (sd.lifts || []).filter(l => l.status === "open");
-  // Levin omat huomautukset (treenit, kisat, sulut); avaustavoitteet jätetään pois
-  const notes = sd.slopes.filter(s => s.note && !/^(avaustavoite|valaisematon)/i.test(s.note));
+  // Näytetään vain Levin omat huomautukset suljetuista rinteistä (treenit, kisat, huollot); avaustavoitteet jätetään pois.
+  // Auki olevien rinteiden määrä on piilotettu, koska haku ei päivity tarpeeksi usein (ks. IDEAT.md).
+  const notes = sd.slopes.filter(s => s.status !== "open" && s.note && !/^(avaustavoite|valaisematon)/i.test(s.note));
   const upd = new Date(sd.updated).toLocaleString("fi-FI", {timeZone: "Europe/Helsinki", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"});
-  box.hidden = false;
-  $("slopesSum").innerHTML = `🎿 <b>Rinteet auki ${open.length}/${sd.slopes.length}</b> · hissit ${lifts.length}/${(sd.lifts || []).length}` +
-    (notes.length ? ` · <span class="wc">⚠️ ${notes.length} huomautusta</span>` : "");
-  $("slopesBody").innerHTML = (notes.length ? `<ul>${notes.map(s => `<li><i class="dot ${s.status === "open" ? "open" : ""}"></i><b>${esc(s.name)}</b> ${s.status === "open" ? "auki" : "kiinni"} · ${esc(s.note)}</li>`).join("")}</ul>` : "") +
-    `<p><b>Auki nyt:</b> ${open.map(s => esc(s.name)).join(", ") || "–"}</p><p class="src">Lähde: <a href="${esc(sd.source)}" target="_blank" rel="noopener">levi.fi</a>, päivitetty ${upd}</p>`;
+  box.hidden = !notes.length;
+  $("slopesSum").innerHTML = `<span class="wc">⚠️ ${notes.length} ${notes.length === 1 ? "suljettu rinne" : "suljettua rinnettä"}</span> · treenit ja huollot`;
+  $("slopesBody").innerHTML = `<ul>${notes.map(s => `<li><i class="dot"></i><b>${esc(s.name)}</b> kiinni · ${esc(s.note)}</li>`).join("")}</ul>` +
+    `<p class="src">Lähde: <a href="${esc(sd.source)}" target="_blank" rel="noopener">levi.fi</a>, päivitetty ${upd}</p>`;
 }
 const toMin = s => +s.slice(0, 2) * 60 + +s.slice(3, 5);
 // Tunnin treenitilanne: montako treenirinteiden avoimista radoista on varattu kilpalaskijoille (null = ei tietoa)
