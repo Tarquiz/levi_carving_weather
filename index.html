@@ -137,7 +137,7 @@ footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
 <li>🌧️ <b>Vesisade</b>: alle 1 mm tunnissa ei juuri haittaa, kova sade heikentää selvästi. Vaikutus hiipuu muutamassa tunnissa.</li>
 <li>🚩 <b>Treenit ja rinnetilanne</b> näytetään tietona, mutta ne eivät vaikuta CB:hen, koska vapaita rinteitä on aina tarjolla.</li>
 </ul>
-<p>Kun rinteet ovat kiinni (klo 18–9.30), mittari näyttää seuraavan aamun CB:n.</p>
+<p>Klo 18 mittari näyttää päivän päättymisen CB:n. Kun rinteet ovat kiinni (klo 19–9.30), mittari näyttää seuraavan aamun CB:n.</p>
 </details>
 </div>
 
@@ -157,7 +157,7 @@ Ratavaraukset: <a href="https://levi.lanes.fissi.fi/" target="_blank" rel="noope
 // ---- ASETUKSET ----
 const VILLAGE = {lat: 67.805, lon: 24.802, ele: 206};
 const SUMMIT_ELE = 531;
-const LIFTS = [9, 18];   // rinteet aukeavat klo 9.30 ja sulkeutuvat klo 18: Carvability lasketaan tunneille 9–17, klo 18 alkaen näytetään seuraava aamu
+const LIFTS = [9, 18];   // rinteet aukeavat klo 9.30 ja sulkeutuvat klo 18: Carvability lasketaan tunneille 9–18 (klo 18 = päivän päätös), klo 19 alkaen näytetään seuraava aamu
 const OPENS = "9.30";    // rinteiden aukeamisaika tekstinä
 const hrTxt = hr => hr === LIFTS[0] ? OPENS : hr + ".00";   // aukeamistunti näytetään klo 9.30, muut tasatunteina
 const CAMS = [           // id on YouTube-osoitteen v=-osa
@@ -400,7 +400,7 @@ function carvability(h, i, hr, top, vil, cloud, tr, fog) {
     ["Näkyvyys", 0.2 * (100 - sV), vl ? vl.name.toLowerCase() + (fogVil >= 20 ? ", sumua" : fogTop >= 50 ? ", sumua huipulla" : inCloud ? ", huippu pilvessä" : "") : "ei tietoa"]];
   const base = 0.5 * sT + 0.3 * sS + 0.2 * sV;
   let score = base * fH;
-  why.push(["Kuluminen", base - score, `klo ${hrTxt(hr)}, ${cr.txt}${Math.abs(cr.f - 1) >= .02 ? `: väkeä ×${cr.f.toFixed(2).replace(".", ",").replace(/0$/, "")}` : ""}${soft >= .4 ? ", pehmeä rinne kuluu nopeasti" : ""}`]);
+  why.push(["Kuluminen", base - score, `klo ${hrTxt(hr)}, ${cr.txt}${soft >= .4 ? ", pehmeä rinne kuluu nopeasti" : ""}`]);
   why.push(["Tampattu uusi lumi", score * (1 - fFresh), `${n(fresh)} cm ennen tamppausta, pehmeää`]);
   score *= fFresh;
   // Tamppaamaton yölumi pinnalla: avauksessa 1,5 pistettä / cm (4 cm = −6), sitten lumi kasautuu ja haitta kasvaa
@@ -677,7 +677,7 @@ async function load() {
       const pts = levels(h, i), top = summit(pts), vil = {t: h.temperature_2m[i], s: h.wind_speed_10m[i], d: h.wind_direction_10m[i]};
       entries.push({t, hr, date: new Date(t.slice(0, 10) + "T12:00"), code: h.weather_code[i], day: h.is_day[i] === 1,
         top, vil, cloud: cloudBase(pts), cv: null});
-      entries.at(-1).cv = hr < LIFTS[0] || hr >= LIFTS[1] ? {closed: true}
+      entries.at(-1).cv = hr < LIFTS[0] || hr > LIFTS[1] ? {closed: true}
         : carvability(h, i, hr, top, vil, entries.at(-1).cloud, training(t.slice(0, 10), hr), yrFog[t.slice(0, 13)]);
     });
     // Suljetuille tunneille liitetään seuraavan aukeamisen (klo 9) Carvability
