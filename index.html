@@ -325,9 +325,7 @@ function carvability(h, i, hr, top, vil, cloud, tr, fog) {
                         : lerp(T, [[-2, 100], [0, 80], [2, 55], [4, 35], [6, 20]]); // plussakeli jatkunut yön yli
   const fFresh = lerp(fresh, [[3, 1], [5, .95], [10, .85], [20, .75], [30, .65]]); // tampattu uusi lumi on aamulla hyvää, mutta pehmeää
   const sS = lerp(dry, [[7, 100], [10, 90], [14, 78]]) - Math.min(45, day * 6);
-  // Tamppaamaton yölumi pinnalla: suksi ui eikä kantti löydä kovaa pohjaa (3 cm −15 %, 5 cm −25 %, 10 cm −40 %)
-  const fLate = lerp(late, [[1, 1], [3, .85], [5, .75], [10, .6], [20, .5]]);
-  const loose = fresh + late + day, warm = lerp(T, [[-8, 0], [-1, 1]]);
+  const loose = fresh + day, warm = lerp(T, [[-8, 0], [-1, 1]]);
   // Pehmeys 0–1: uusi irtolumi (varsinkin lämpimällä) tai pelkkä lämpö (lähellä nollaa ja plussalla rinne pehmenee)
   const soft = Math.max(lerp(loose, [[1, 0], [3, .5], [10, 1]]) * (.5 + .5 * warm),
                         lerp(T, [[-5, 0], [-2, .4], [0, .7], [2, 1]]));
@@ -346,12 +344,16 @@ function carvability(h, i, hr, top, vil, cloud, tr, fog) {
   if (fogVil >= 50) visLvl = 3; else if (fogVil >= 20) visLvl = Math.max(visLvl, 2);
   else if (fogTop >= 50) visLvl = Math.max(visLvl, 1);
   const sV = visLvl < 0 ? 85 : VIS_LEVELS[visLvl].pts;
-  let score = (0.5 * sT + 0.3 * sS + 0.2 * sV) * fH * fFresh * fLate;
+  let score = (0.5 * sT + 0.3 * sS + 0.2 * sV) * fH * fFresh;
+  // Tamppaamaton yölumi pinnalla: avauksessa 1,5 pistettä / cm (4 cm = −6), sitten lumi kasautuu ja haitta kasvaa
+  // kiihtyvästi (klo 12: ×1,7, klo 14: ×3). Enintään puolet CB:stä.
+  const latePen = 1.5 * late * (1 + 0.08 * Math.max(0, hr - LIFTS[0]) ** 2);
+  score -= Math.min(latePen, score * 0.5);
   const icy = (max24 > 2 || rain24 > 1) && ok(T) && T < -1;                // selvä suojasää ja sen jälkeen pakkanen
   if (icy) score *= 0.6;
   score *= lerp(rainW, [[0.5, 1], [1, .95], [2, .8], [4, .6], [8, .5]]);   // märkä pinta: 1 mm/h −5 %, 4 mm/h −40 %
   const fR = 1;   // ratavaraukset eivät heikennä CB:tä (varauksettomia rinteitä on aina tarjolla), ne näytetään vain tietona
-  return {score: Math.max(1, Math.min(100, Math.round(score))), T, fresh, dry, day, icy, rainNow, vis, visLvl, inCloud, fogP, fogVil, fogTop, sT, sS, sH, sV, fFresh, late, fLate, frostNight, soft, tr, fR, rainW};
+  return {score: Math.max(1, Math.min(100, Math.round(score))), T, fresh, dry, day, icy, rainNow, vis, visLvl, inCloud, fogP, fogVil, fogTop, sT, sS, sH, sV, fFresh, late, latePen, frostNight, soft, tr, fR, rainW};
 }
 
 const CV_LABELS = [
