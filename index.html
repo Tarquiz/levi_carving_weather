@@ -123,7 +123,7 @@ footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
 <li>🌡️ <b>Lämpötila</b> (huipun ja kylän keskiarvo): pakkanen pitää rinteen kovana, eikä kovaa pakkasta rangaista. Plussakeli pehmentää. Jos yöllä on ollut pakkasta, rinne kestää aamulla lievää plussaakin.</li>
 <li>❄️ <b>Lumi</b>: pitkään ilman uutta lunta pysynyt pohja on kovaa ja hyvää. Yöllä satanut lumi on tampattuna aamulla vielä hyvää, mutta kuluu nopeasti. Päivän aikana sataessa pinta pehmenee.</li>
 <li>🕘 <b>Kellonaika</b>: rinne kuluu päivän mittaan, aamulla hitaasti ja iltapäivällä nopeammin. Perusolosuhteissa CB on klo 18 noin 30. Pehmeä rinne kuluu nopeammin, kova pakkanen hidastaa kulumista.</li>
-<li>👁️ <b>Näkyvyys</b>: hyvä, kohtalainen, huono tai sumu. Pilvessä oleva huippu heikentää näkyvyyttä.</li>
+<li>👁️ <b>Näkyvyys</b>: hyvä, kohtalainen, huono tai sumu. Pilvessä oleva huippu heikentää näkyvyyttä, samoin yr.no:n sumuennuste: kun sumu ulottuu alahisseille asti, näkyvyys on huono tai sumu, mutta pelkkä huipun sumu heikentää sitä vain vähän.</li>
 <li>🧊 <b>Jäätävä riski</b>: suojasää tai vesisade, jota seuraa pakkanen, tekee rinteestä jäisen.</li>
 <li>🌧️ <b>Vesisade</b>: alle 1 mm tunnissa ei juuri haittaa, kova sade heikentää selvästi. Vaikutus hiipuu muutamassa tunnissa.</li>
 <li>🚩 <b>Treenit ja rinnetilanne</b> näytetään tietona, mutta ne eivät vaikuta CB:hen, koska vapaita rinteitä on aina tarjolla.</li>
@@ -138,7 +138,7 @@ footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
 </section>
 
 <footer>
-Ennuste: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0), MET Nordic -malli.
+Ennuste: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0), MET Nordic -malli. Sumuennuste: <a href="https://www.yr.no/" target="_blank" rel="noopener">yr.no</a> / MET Norway (CC BY 4.0).
 Huipun sää ja pilvien alaraja on laskettu ilmakehän painepinnoilta, ja todellinen tuuli laella voi poiketa niistä. Kamerat: Levi Ski Resort / YouTube.
 Ratavaraukset: <a href="https://levi.lanes.fissi.fi/" target="_blank" rel="noopener">FISSI Lanes</a>. Rinnetilanne: <a href="https://www.levi.fi/laskettelu-ja-hiihto/rinteet-ja-hissit/" target="_blank" rel="noopener">levi.fi</a>.
 </footer>
@@ -168,6 +168,23 @@ const API = "https://api.open-meteo.com/v1/forecast?" + new URLSearchParams({
 });
 
 const $ = id => document.getElementById(id);
+// yr.no (MET Norway Locationforecast) täydentää: sumuennuste huipulle ja kylään. Aika muunnetaan Suomen ajaksi
+// muotoon "2026-12-09T14", jotta se vastaa Open-Meteon tunteja.
+const YR = ele => `https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=${VILLAGE.lat}&lon=${VILLAGE.lon}&altitude=${ele}`;
+const fiHour = iso => new Date(iso).toLocaleString("sv-SE", {timeZone: "Europe/Helsinki"}).slice(0, 13).replace(" ", "T");
+let yrFog = {};   // tunti → {top, vil}: sumun osuus % huipulla ja kylässä
+async function loadYr() {
+  try {
+    const [a, b] = await Promise.all([SUMMIT_ELE, VILLAGE.ele].map(e => fetch(YR(e)).then(r => r.ok ? r.json() : null)));
+    if (!a || !b) return;
+    const fog = {};
+    [[a, "top"], [b, "vil"]].forEach(([d, k]) => d.properties.timeseries.forEach(x => {
+      const f = x.data.instant.details.fog_area_fraction;
+      if (ok(f)) (fog[fiHour(x.time)] ??= {})[k] = f;
+    }));
+    yrFog = fog;
+  } catch {}
+}
 const ok = x => x !== null && x !== undefined && !Number.isNaN(x);
 const n = x => ok(x) ? String(Math.round(x)).replace(/^-0$/, "0") : "–";
 const compass = d => ok(d) ? ["N","NE","E","SE","S","SW","W","NW"][Math.round(d / 45) % 8] : "";
@@ -286,7 +303,7 @@ function training(date, hr) {
   return {share: open ? reserved / open : 0, reserved, open, where, full, part, side};
 }
 
-function carvability(h, i, hr, top, vil, cloud, tr) {
+function carvability(h, i, hr, top, vil, cloud, tr, fog) {
   const T = ok(top.t) && ok(vil.t) ? (top.t + vil.t) / 2 : vil.t;           // rinteen keskilämpötila
   const open = i - (hr - LIFTS[0]);                                        // hissien aukeamistunti
   const fresh = sum(h.snowfall, open - 24, open - 1);                      // lumi edellisen vuorokauden aikana (cm)
@@ -318,13 +335,18 @@ function carvability(h, i, hr, top, vil, cloud, tr) {
   const inCloud = ok(cloud) && cloud < SUMMIT_ELE;                         // huippu pilven sisällä
   let visLvl = ok(vis) ? VIS_LEVELS.findIndex(l => vis >= l.min) : -1;   // -1 = ei tietoa
   if (inCloud) visLvl = Math.max(visLvl, 2);
+  // yr.no:n sumuennuste voi vain heikentää näkyvyyttä. Täysi vaikutus vain, kun sumu ulottuu alahisseille (kylä):
+  // kylässä yli 20 % sumua = huono, yli 50 % = sumu. Pelkkä huipun sumu (yli 50 %) heikentää enintään kohtalaiseksi.
+  const fogVil = fog?.vil ?? 0, fogTop = fog?.top ?? 0, fogP = Math.max(fogVil, fogTop);
+  if (fogVil >= 50) visLvl = 3; else if (fogVil >= 20) visLvl = Math.max(visLvl, 2);
+  else if (fogTop >= 50) visLvl = Math.max(visLvl, 1);
   const sV = visLvl < 0 ? 85 : VIS_LEVELS[visLvl].pts;
   let score = (0.5 * sT + 0.3 * sS + 0.2 * sV) * fH * fFresh;
   const icy = (max24 > 2 || rain24 > 1) && ok(T) && T < -1;                // selvä suojasää ja sen jälkeen pakkanen
   if (icy) score *= 0.6;
   score *= lerp(rainW, [[0.5, 1], [1, .95], [2, .8], [4, .6], [8, .5]]);   // märkä pinta: 1 mm/h −5 %, 4 mm/h −40 %
   const fR = 1;   // ratavaraukset eivät heikennä CB:tä (varauksettomia rinteitä on aina tarjolla), ne näytetään vain tietona
-  return {score: Math.max(1, Math.min(100, Math.round(score))), T, fresh, dry, day, icy, rainNow, vis, visLvl, inCloud, sT, sS, sH, sV, fFresh, frostNight, soft, tr, fR, rainW};
+  return {score: Math.max(1, Math.min(100, Math.round(score))), T, fresh, dry, day, icy, rainNow, vis, visLvl, inCloud, fogP, fogVil, fogTop, sT, sS, sH, sV, fFresh, frostNight, soft, tr, fR, rainW};
 }
 
 const CV_LABELS = [
@@ -345,9 +367,9 @@ function drawGauge(c, e) {
   const g = $("gauge");
   if (!g.firstChild) {
     const pt = a => [100 + 80 * Math.cos(a * Math.PI / 180), 100 - 80 * Math.sin(a * Math.PI / 180)];
-    const cols = ["#c63b43", "#e0582c", "#ec8a2c", "#e0b21b", "#7cbf3a", "#2fb36d"];
+    const cols = CV_LABELS.map(l => l[2]).reverse(), step = 180 / cols.length;   // yksi värilohko jokaiselle sanalliselle tasolle
     g.innerHTML = cols.map((col, k) => {
-      const a0 = 180 - k * 30, a1 = a0 - 30 + 1, [x0, y0] = pt(a0), [x1, y1] = pt(a1);
+      const a0 = 180 - k * step, a1 = a0 - step + 1, [x0, y0] = pt(a0), [x1, y1] = pt(a1);
       return `<path d="M${x0} ${y0} A80 80 0 0 1 ${x1} ${y1}" fill="none" stroke="${col}" stroke-width="18"/>`;
     }).join("") + `<g class="needle"><path d="M97 100 L100 30 L103 100Z" fill="var(--ink)"/><circle cx="100" cy="100" r="8" fill="var(--ink)"/></g>
       <text class="num" x="100" y="80" text-anchor="middle">–</text>
@@ -388,7 +410,7 @@ const bars = (lvl, col) => `<span class="vis" aria-hidden="true">${[0, 1, 2, 3].
 function meters(c) {
   if (!c) { $("cvMeters").innerHTML = ""; return; }
   const vl = VIS_LEVELS[c.visLvl];
-  const see = !vl ? "<b>ei tietoa</b>" : bars(c.visLvl, vl.col) + `<b>${vl.name}${c.inCloud && c.visLvl === 2 ? ", pilvessä" : ""}</b>`;
+  const see = !vl ? "<b>ei tietoa</b>" : bars(c.visLvl, vl.col) + `<b>${vl.name}${c.fogVil >= 20 ? ", sumua" : c.fogTop >= 50 ? ", sumua huipulla" : c.inCloud && c.visLvl === 2 ? ", pilvessä" : ""}</b>`;
   const fl = c.icy ? 3 : c.soft < .15 ? 0 : c.soft < .4 ? 1 : c.soft < .7 ? 2 : 3;
   const firm = c.icy ? bars(3, "#c63b43") + "<b>Jäinen</b>" : bars(fl, FIRM_LEVELS[fl].col) + `<b>${FIRM_LEVELS[fl].name}</b>`;
   $("cvMeters").innerHTML = `<span>Näkyvyys: ${see}</span><span title="Lumen jämäkkyys">Lumi: ${firm}</span>`;
@@ -557,7 +579,7 @@ const helsinkiNow = () => new Intl.DateTimeFormat("sv-SE", {timeZone: "Europe/He
 
 async function load() {
   try {
-    const [r, rv, sv] = await Promise.all([fetch(API), loadData("ratavaraukset.json"), loadData("rinteet.json")]);
+    const [r, rv, sv] = await Promise.all([fetch(API), loadData("ratavaraukset.json"), loadData("rinteet.json"), loadYr()]);
     res = rv || res; slopesData = sv || slopesData;
     applySlopes();   // ennen Carvabilityä: rinnetilanne kertoo, onko Westin treenirinne erillään
     if (!r.ok) throw new Error("HTTP " + r.status);
@@ -572,7 +594,7 @@ async function load() {
       entries.push({t, hr, date: new Date(t.slice(0, 10) + "T12:00"), code: h.weather_code[i], day: h.is_day[i] === 1,
         top, vil, cloud: cloudBase(pts), cv: null});
       entries.at(-1).cv = hr < LIFTS[0] || hr >= LIFTS[1] ? {closed: true}
-        : carvability(h, i, hr, top, vil, entries.at(-1).cloud, training(t.slice(0, 10), hr));
+        : carvability(h, i, hr, top, vil, entries.at(-1).cloud, training(t.slice(0, 10), hr), yrFog[t.slice(0, 13)]);
     });
     // Suljetuille tunneille liitetään seuraavan aukeamisen (klo 9) Carvability
     entries.forEach((e, k) => {
