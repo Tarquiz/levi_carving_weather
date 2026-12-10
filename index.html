@@ -131,7 +131,7 @@ footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
 <li>🌡️ <b>Lämpötila</b> (huipun ja kylän keskiarvo): pakkanen pitää rinteen kovana, eikä kovaa pakkasta rangaista. Plussakeli pehmentää. Jos yöllä on ollut pakkasta, rinne kestää aamulla lievää plussaakin.</li>
 <li>❄️ <b>Lumi</b>: pitkään ilman uutta lunta pysynyt pohja on kovaa ja hyvää. Rinteet tampataan klo 19–24: siihen mennessä satanut lumi on tampattuna aamulla vielä hyvää, mutta kuluu nopeasti. Puolenyön jälkeen tai päivän aikana satanut lumi jää tamppaamattomana pintaan ja pehmentää rinnettä.</li>
 <li>🕘 <b>Kellonaika</b>: rinne kuluu päivän mittaan, aamulla hitaasti ja iltapäivällä nopeammin. Perusolosuhteissa CB on klo 18 noin 30. Pehmeä rinne kuluu nopeammin, kova pakkanen hidastaa kulumista.</li>
-<li>👥 <b>Väkimäärä</b> nopeuttaa tai hidastaa kulumista. Sunnuntai on usein ruuhkaisin, lauantai vaihtopäivänä hiljaisempi. Joulun aikana, hiihtolomaviikoilla 8–10 ja pääsiäisenä väkeä on enemmän. Hyvä keli (selkeää, −5…−15 °C) tuo lisää laskijoita, yli 15 asteen pakkanen (−20 °C ×0,9, −25 °C ×0,8), yli 12 m/s tuuli ja vesisade karsivat heitä.</li>
+<li>👥 <b>Väkimäärä</b> nopeuttaa tai hidastaa kulumista. Sunnuntai on usein ruuhkaisin, lauantai vaihtopäivänä hiljaisempi. Joulun aikana, hiihtolomaviikoilla 8–10 ja pääsiäisenä väkeä on enemmän. Joulukuun alku ennen joulua on hiljaista (×0,3), tammi–helmikuu rauhallista (×0,7) ja kevät vilkasta. Päivän aikana väkeä on eniten klo 11–14, klo 16 jälkeen rinteet hiljenevät, joten kuluminen tasaantuu illaksi. Hyvä keli (selkeää, −5…−15 °C) tuo lisää laskijoita, yli 15 asteen pakkanen (−20 °C ×0,9, −25 °C ×0,8), yli 12 m/s tuuli ja vesisade karsivat heitä.</li>
 <li>👁️ <b>Näkyvyys</b>: hyvä, kohtalainen, huono tai sumu. Pilvessä oleva huippu heikentää näkyvyyttä, samoin yr.no:n sumuennuste: kun sumu ulottuu alahisseille asti, näkyvyys on huono tai sumu, mutta pelkkä huipun sumu heikentää sitä vain vähän.</li>
 <li>🧊 <b>Jäätävä riski</b>: suojasää tai vesisade, jota seuraa pakkanen, tekee rinteestä jäisen.</li>
 <li>🌧️ <b>Vesisade</b>: alle 1 mm tunnissa ei juuri haittaa, kova sade heikentää selvästi. Vaikutus hiipuu muutamassa tunnissa.</li>
@@ -329,12 +329,23 @@ function season(dt) {
   if (diff >= -3 && diff <= 1) return "pääsiäinen";
   return null;
 }
+// Kauden vaihe lomasesonkien ulkopuolella: joulukuun alku on hiljainen, keväällä vilkasta
+const DAY_LOAD = [0.4, 0.8, 1, 1, 1, 0.8, 0.8, 0.4, 0.4];   // tunnit 9.30–10, 10–11 … 17–18
+const DAY_LOAD_SUM = DAY_LOAD.reduce((a, x) => a + x, 0);
+function phase(dt) {
+  const m = dt.getMonth() + 1, d = dt.getDate();
+  if (m >= 10 || (m === 12 && d <= 21)) return [0.3, "hiljainen alkukausi"];
+  if (m === 1 || m === 2) return [0.7, "rauhallinen talvikausi"];
+  if (m === 3 || (m === 4 && d <= 20)) return [1, ""];
+  return [0.6, "hiljainen loppukausi"];
+}
 // Lauantai on vaihtopäivä (viikkovuokrat ja tilauslennot), sunnuntai usein viikon ruuhkaisin
 const CROWD_DAY = {normal: [1.15, 1, 1, 1, 1, 1.05, 1.1], peak: [1.4, 1.3, 1.3, 1.3, 1.3, 1.25, 1.1]};   // su, ma … la
 const WD = ["sunnuntai", "maanantai", "tiistai", "keskiviikko", "torstai", "perjantai", "lauantai"];
 function crowd(h, i, open) {
   const dt = new Date(h.time[i].slice(0, 10) + "T12:00"), wd = dt.getDay(), se = season(dt);
-  const cal = (se ? CROWD_DAY.peak : CROWD_DAY.normal)[wd];
+  const [ph, phTxt] = se ? [1, ""] : phase(dt);
+  const cal = (se ? CROWD_DAY.peak : CROWD_DAY.normal)[wd] * ph;
   // Sää päivän puolivälissä (klo 12): houkutteleva keli tuo väkeä, kova pakkanen, tuuli ja sade karsivat
   const k = Math.min(h.time.length - 1, open + 3), top = summit(levels(h, k)), vT = h.temperature_2m[k];
   const T = ok(top.t) && ok(vT) ? (top.t + vT) / 2 : vT, code = h.weather_code[k];
@@ -346,7 +357,7 @@ function crowd(h, i, open) {
   if ((h.rain[k] ?? 0) > 0.1) { w *= 0.8; why.push("vesisade"); }
   if (se) w = 1 + (w - 1) / 2;   // viikkolomalaiset laskevat lähes säällä kuin säällä
   const f = cal * w;
-  const txt = `${WD[wd]}${se ? " (" + se + ")" : ""}${why.length ? ", " + why.join(", ") : ""}`;
+  const txt = `${WD[wd]}${se ? " (" + se + ")" : phTxt ? ", " + phTxt : ""}${why.length ? ", " + why.join(", ") : ""}`;
   return {f, txt};
 }
 
@@ -380,7 +391,9 @@ function carvability(h, i, hr, top, vil, cloud, tr, fog) {
   const wearP = lerp(loose, [[3, 1.2], [10, .75]]);
   const endH = lerp(T, [[-30, .65], [-25, .55], [-20, .42], [-15, .3]]);   // kerroin klo 18 (≥ −15 °C: 0,3)
   const cr = crowd(h, i, open);   // väkimäärä: kerroin kuluneeseen aikaan (ruuhkapäivänä rinne kuluu kuin myöhemmin päivällä)
-  const tW = Math.min(1.5, Math.max(0, (hr - LIFTS[0]) / (LIFTS[1] - LIFTS[0])) * cr.f);
+  // Päivän rytmi: laskijatunnit kertyvät eniten klo 11–14, klo 16 jälkeen rinteet hiljenevät. tW = kertynyt osuus
+  // tavallisen päivän laskijatunneista × väkikerroin (1 = tavallinen sesonkipäivä klo 18)
+  const tW = Math.min(1.5, DAY_LOAD.slice(0, Math.max(0, hr - LIFTS[0])).reduce((a, x) => a + x, 0) / DAY_LOAD_SUM * cr.f);
   const fH = Math.max(.05, 1 - (1 - endH) * tW ** wearP) ** (1 + 1.5 * soft);  // aamulla hidas, iltapäivällä kiihtyvä kuluminen; pehmeä rinne kuluu nopeammin
   const sH = fH * 100;
   const vis = h.visibility[i];                                             // metriä
@@ -404,8 +417,8 @@ function carvability(h, i, hr, top, vil, cloud, tr, fog) {
   why.push(["Tampattu uusi lumi", score * (1 - fFresh), `${n(fresh)} cm ennen tamppausta, pehmeää`]);
   score *= fFresh;
   // Tamppaamaton yölumi pinnalla: avauksessa 1,5 pistettä / cm (4 cm = −6), sitten lumi kasautuu ja haitta kasvaa
-  // kiihtyvästi (klo 12: ×1,7, klo 14: ×3). Enintään puolet CB:stä.
-  const latePen = 1.5 * late * (1 + 0.08 * Math.max(0, hr - LIFTS[0]) ** 2);
+  // kiihtyvästi laskijamäärän mukana (tavallisena päivänä klo 12: ×1,7, klo 14: ×3). Enintään puolet CB:stä.
+  const latePen = 1.5 * late * (1 + 0.08 * (tW * (LIFTS[1] - LIFTS[0])) ** 2);   // kasautuu laskijoiden mukana
   why.push(["Tamppaamaton yölumi", Math.min(latePen, score * 0.5), `${n(late)} cm satoi tamppauksen jälkeen`]);
   score -= Math.min(latePen, score * 0.5);
   const icy = (max24 > 2 || rain24 > 1) && ok(T) && T < -1;                // selvä suojasää ja sen jälkeen pakkanen

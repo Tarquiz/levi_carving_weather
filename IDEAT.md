@@ -43,6 +43,11 @@ Rinnetilanne (`rinteet.json`) haetaan levi.fi:stä GitHub Actionsilla, mutta Git
 - Suora haku sivulta ei onnistu: levi.fi lataa tiedot kirjautumista vaativasta rajapinnasta, joten tarvitaan selaimella sivun avaava ajo.
 - Kun haku on luotettava, auki olevien rinteiden määrä ("Rinteet auki X/49 · hissit") palautetaan näkyviin.
 
+### Kalibrointihavainnot
+Omia havaintoja CB:n todellisesta tasosta. Näillä tarkistetaan, ovatko laskennan kertoimet oikean suuruisia.
+- **4.12.2026 klo 17.04, Levi West:** sivu 52, todellinen noin 30 tai alle (erittäin jäinen ja kovia möykkyjä). Ks. *Rinnekohtainen Carvability*.
+- **10.12.2026 klo 17–18 (torstai, hiljainen alkukausi):** sivu 19 / 12, todellinen lähes 80. Syy: malli kulutti rinnettä kuin sesonkipäivänä. Korjattu: kauden vaihe väkimäärään (alkukausi ×0,3), päivän väkirytmi (hiljenee klo 16 jälkeen) ja yölumen kasautuminen väkimäärän mukaan. Korjauksen jälkeen sivu näyttää samalle päivälle 78 / 76.
+
 ## Työn alla
 
 ## Tehty
