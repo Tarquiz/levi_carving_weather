@@ -14,6 +14,9 @@
 body{margin:0;min-height:100vh;color:var(--ink);background:linear-gradient(var(--bg1),var(--bg2) 75%) fixed;background-color:var(--bg2);font:18px/1.3 "Barlow Condensed",system-ui,sans-serif}
 main{max-width:760px;margin:0 auto;padding:12px 16px 40px}
 header{text-align:center}
+.tabs{display:inline-flex;gap:4px;margin:0 0 8px;padding:4px;background:var(--card);border-radius:999px;box-shadow:0 2px 8px #0002}
+.tabs button{font:600 1.1rem "Barlow Condensed",system-ui,sans-serif;border:0;border-radius:999px;padding:6px 22px;background:transparent;color:var(--ink);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--link);color:#fff}
 h1{margin:0;font-weight:500;font-size:2rem;line-height:1.1}
 .sub{font-size:.95rem;color:var(--mut)}
 #scene{display:block;width:100%;height:auto;margin-top:4px}
@@ -101,7 +104,12 @@ footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
 </head>
 <body>
 <main>
-<header><h1>Levitunturi</h1><div class="sub">Huippu ja kylä · ympäri vuorokauden</div></header>
+<header>
+<nav class="tabs" role="tablist" aria-label="Hiihtokeskus">
+  <button role="tab" id="tab-levi" data-resort="levi" aria-selected="true">Levi</button>
+  <button role="tab" id="tab-yllas" data-resort="yllas" aria-selected="false">Ylläs</button>
+</nav>
+<h1 id="resortTitle">Levitunturi</h1><div class="sub" id="resortSub">Huippu ja kylä · ympäri vuorokauden</div></header>
 
 <div class="wx">
 <div id="carve" aria-live="polite">
@@ -113,7 +121,7 @@ footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
 </div>
 <details id="slopes" hidden><summary id="slopesSum"></summary><div id="slopesBody"></div></details>
 <div class="scenewrap">
-<svg id="scene" viewBox="0 0 720 480" role="img" aria-label="Levitunturin huipun ja kylän sää valitulla tunnilla"></svg>
+<svg id="scene" viewBox="0 0 720 480" role="img" aria-label="Tunturin huipun ja kylän sää valitulla tunnilla"></svg>
 <div class="jump"><button id="jumpNow">Nyt</button><button id="jumpD1" hidden>Huomenna</button><button id="jumpD2" hidden>Ylihuomenna</button></div>
 </div>
 
@@ -137,7 +145,7 @@ footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
 <li>🌧️ <b>Vesisade</b>: alle 1 mm tunnissa ei juuri haittaa, kova sade heikentää selvästi. Vaikutus hiipuu muutamassa tunnissa.</li>
 <li>🚩 <b>Treenit ja rinnetilanne</b> näytetään tietona, mutta ne eivät vaikuta CB:hen, koska vapaita rinteitä on aina tarjolla.</li>
 </ul>
-<p>Klo 18 mittari näyttää päivän päättymisen CB:n. Kun rinteet ovat kiinni (klo 19–9.30), mittari näyttää seuraavan aamun CB:n.</p>
+<p id="cbHours">Klo 18 mittari näyttää päivän päättymisen CB:n. Kun rinteet ovat kiinni (klo 19–9.30), mittari näyttää seuraavan aamun CB:n.</p>
 </details>
 </div>
 
@@ -148,28 +156,52 @@ footer{margin-top:28px;font-size:.9rem;color:var(--mut)}
 
 <footer>
 Ennuste: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0), MET Nordic -malli. Sumuennuste: <a href="https://www.yr.no/" target="_blank" rel="noopener">yr.no</a> / MET Norway (CC BY 4.0).
-Huipun sää ja pilvien alaraja on laskettu ilmakehän painepinnoilta, ja todellinen tuuli laella voi poiketa niistä. Kamerat: Levi Ski Resort / YouTube.
-Ratavaraukset: <a href="https://levi.lanes.fissi.fi/" target="_blank" rel="noopener">FISSI Lanes</a>. Rinnetilanne: <a href="https://www.levi.fi/laskettelu-ja-hiihto/rinteet-ja-hissit/" target="_blank" rel="noopener">levi.fi</a>.
+Huipun sää ja pilvien alaraja on laskettu ilmakehän painepinnoilta, ja todellinen tuuli laella voi poiketa niistä. <span id="resortCredits"></span>
 </footer>
 </main>
 
 <script>
 // ---- ASETUKSET ----
-const VILLAGE = {lat: 67.805, lon: 24.802, ele: 206};
-const SUMMIT_ELE = 531;
-const LIFTS = [9, 18];   // rinteet aukeavat klo 9.30 ja sulkeutuvat klo 18: Carvability lasketaan tunneille 9–18 (klo 18 = päivän päätös), klo 19 alkaen näytetään seuraava aamu
-const OPENS = "9.30";    // rinteiden aukeamisaika tekstinä
-const hrTxt = hr => hr === LIFTS[0] ? OPENS : hr + ".00";   // aukeamistunti näytetään klo 9.30, muut tasatunteina
-const CAMS = [           // id on YouTube-osoitteen v=-osa
-  {name: "Levi West", id: "jQrqWYe5Cn4"},
-  {name: "Eturinne – Glacier Express", id: "Wr9b5aYA4mI"},
-  {name: "South Point", id: "89vRm9bb9_c"},
-  {name: "Gondolin ala-asema", id: "gehi4YiVYdY"}
-];
+// Jokaisella hiihtokeskuksella on oma välilehti. Sää haetaan kylän / alahissien pisteestä (VILLAGE), ja huipun arvot
+// interpoloidaan painepinnoilta huipun korkeuteen (SUMMIT_ELE). LIFTS: ensimmäinen ja viimeinen tunti, joille
+// Carvability lasketaan (viimeinen = päivän päätös); sen jälkeen näytetään seuraava aamu.
+// Treenit (ratavaraukset.json) ja rinnetilanne (rinteet.json) haetaan vain Leville (extras).
+const RESORTS = {
+  levi: {
+    title: "Levitunturi", page: "Levin sää", sub: "Huippu ja kylä · ympäri vuorokauden",
+    village: {lat: 67.805, lon: 24.802, ele: 206}, summit: 531,
+    lifts: [9, 18], opens: "9.30",   // rinteet aukeavat klo 9.30 ja sulkeutuvat klo 18
+    extras: true,
+    cams: [   // id on YouTube-osoitteen v=-osa
+      {name: "Levi West", id: "jQrqWYe5Cn4"},
+      {name: "Eturinne – Glacier Express", id: "Wr9b5aYA4mI"},
+      {name: "South Point", id: "89vRm9bb9_c"},
+      {name: "Gondolin ala-asema", id: "gehi4YiVYdY"}
+    ],
+    credits: `Kamerat: Levi Ski Resort / YouTube.
+      Ratavaraukset: <a href="https://levi.lanes.fissi.fi/" target="_blank" rel="noopener">FISSI Lanes</a>. Rinnetilanne: <a href="https://www.levi.fi/laskettelu-ja-hiihto/rinteet-ja-hissit/" target="_blank" rel="noopener">levi.fi</a>.`
+  },
+  yllas: {
+    title: "Yllästunturi", page: "Ylläksen sää", sub: "Huippu ja gondolin ala-asema (Ylläsjärvi) · ympäri vuorokauden",
+    village: {lat: 67.551, lon: 24.258, ele: 290}, summit: 718,   // gondolin ala-asema 290 m, huippu 718 m
+    // Joulun sesonki (12.12.–6.1.) klo 10–19; muuten usein klo 10–17, tarkista ski.yllas.fi
+    lifts: [10, 19], opens: "10.00",
+    extras: false,
+    cams: [   // Ylläs Ski Resort, Ylläsjärvi (YouTube @yllasskisouth). Livelähetysten id voi vaihtua, kun lähetys aloitetaan uudelleen.
+      {name: "Gondolin ala-asema", id: "PeLTbbI2i6U"},
+      {name: "Huippukamera", id: "5Oda5wfGpvw"},
+      {name: "Tuolihissi", id: "ptZhHJtTqRY"},
+      {name: "Lastenmaa", id: "6xqwfg-NhHo"}
+    ],
+    credits: `Kamerat: Ylläs Ski Resort / YouTube. Aukioloajat ja rinnetilanne: <a href="https://ski.yllas.fi/" target="_blank" rel="noopener">ski.yllas.fi</a>.`
+  }
+};
+let resort, R, VILLAGE, SUMMIT_ELE, LIFTS, OPENS, CAMS;
+const hrTxt = hr => hr === LIFTS[0] ? OPENS : hr + ".00";   // aukeamistunti näytetään aukeamisaikana (esim. 9.30), muut tasatunteina
 // -------------------
 
 const LEVELS = [1000, 975, 950, 925, 900, 850, 800, 700];
-const API = "https://api.open-meteo.com/v1/forecast?" + new URLSearchParams({
+const API = () => "https://api.open-meteo.com/v1/forecast?" + new URLSearchParams({
   latitude: VILLAGE.lat, longitude: VILLAGE.lon, elevation: VILLAGE.ele,
   hourly: ["temperature_2m", "snowfall", "rain", "visibility", "wind_speed_10m", "wind_direction_10m", "weather_code", "is_day",
     ...LEVELS.flatMap(p => ["temperature", "wind_speed", "wind_direction", "geopotential_height", "cloud_cover"].map(v => `${v}_${p}hPa`))].join(","),
@@ -185,14 +217,14 @@ let yrFog = {};   // tunti → {top, vil}: sumun osuus % huipulla ja kylässä
 async function loadYr() {
   try {
     const [a, b] = await Promise.all([SUMMIT_ELE, VILLAGE.ele].map(e => fetch(YR(e)).then(r => r.ok ? r.json() : null)));
-    if (!a || !b) return;
+    if (!a || !b) return null;
     const fog = {};
     [[a, "top"], [b, "vil"]].forEach(([d, k]) => d.properties.timeseries.forEach(x => {
       const f = x.data.instant.details.fog_area_fraction;
       if (ok(f)) (fog[fiHour(x.time)] ??= {})[k] = f;
     }));
-    yrFog = fog;
-  } catch {}
+    return fog;
+  } catch { return null; }
 }
 const ok = x => x !== null && x !== undefined && !Number.isNaN(x);
 const n = x => ok(x) ? String(Math.round(x)).replace(/^-0$/, "0") : "–";
@@ -208,7 +240,7 @@ function levels(h, i) {
     .filter(p => ok(p.z)).sort((a, b) => a.z - b.z);
 }
 
-// Huipun arvot interpoloidaan 531 metriin
+// Huipun arvot interpoloidaan huipun korkeuteen (SUMMIT_ELE)
 function summit(pts) {
   pts = pts.filter(p => [p.t, p.s, p.d].every(ok));
   const k = pts.findIndex(p => p.z >= SUMMIT_ELE);
@@ -674,12 +706,17 @@ const helsinkiNow = () => new Intl.DateTimeFormat("sv-SE", {timeZone: "Europe/He
   year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23"}).format(new Date()).replace(" ", "T");
 
 async function load() {
+  const me = resort;   // jos välilehteä vaihdetaan kesken haun, vanhan keskuksen tulos jätetään käyttämättä
   try {
-    const [r, rv, sv] = await Promise.all([fetch(API), loadData("ratavaraukset.json"), loadData("rinteet.json"), loadYr()]);
-    res = rv || res; slopesData = sv || slopesData;
+    const [r, rv, sv, fog] = await Promise.all([fetch(API()), R.extras ? loadData("ratavaraukset.json") : null,
+      R.extras ? loadData("rinteet.json") : null, loadYr()]);
+    if (me !== resort) return;
+    if (R.extras) { res = rv || res; slopesData = sv || slopesData; } else { res = null; slopesData = null; }
+    yrFog = fog || (Object.keys(yrFog).length ? yrFog : {});
     applySlopes();   // ennen Carvabilityä: rinnetilanne kertoo, onko Westin treenirinne erillään
     if (!r.ok) throw new Error("HTTP " + r.status);
     const h = (await r.json()).hourly;
+    if (me !== resort) return;
     const keep = entries.length ? entries[sel]?.t : null;
     entries = [];
     const today = helsinkiNow().slice(0, 10);
@@ -710,6 +747,7 @@ async function load() {
     place(start, true); show(start);
     $("status").textContent = "Päivitetty klo " + new Date().toLocaleTimeString("fi-FI", {timeZone: "Europe/Helsinki", hour: "2-digit", minute: "2-digit"});
   } catch (err) {
+    if (me !== resort) return;
     console.error(err);
     $("status").textContent = entries.length ? "Päivitys epäonnistui, näytetään edelliset tiedot" : "Sään haku epäonnistui";
   }
@@ -717,19 +755,19 @@ async function load() {
 
 // Kamerat käynnistyvät mykistettyinä (selaimet sallivat automaattisen toiston vain ilman ääntä)
 const ytOrigin = location.protocol.startsWith("http") ? "&origin=" + encodeURIComponent(location.origin) : "";
-$("cams").innerHTML = CAMS.map(c => `<figure class="cam">
+const renderCams = () => $("cams").innerHTML = CAMS.map(c => `<figure class="cam">
   <iframe src="https://www.youtube-nocookie.com/embed/${c.id}?autoplay=1&mute=1&playsinline=1&rel=0&enablejsapi=1${ytOrigin}" title="${c.name}"
     referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
   <figcaption><strong>${c.name}</strong><a href="https://www.youtube.com/watch?v=${c.id}" target="_blank" rel="noopener">YouTube ↗</a></figcaption></figure>`).join("");
 
 // Puhelimet ohittavat usein autoplay-parametrin. YouTuben oma IFrame API käynnistää soittimen vasta, kun se on
 // valmis, ja yrittää uudelleen, jos video jää aloittamatta. Viimeinen keino: ensimmäinen napautus sivulla.
-const players = [];
+let players = [];
 const playAll = () => players.forEach(p => {
   const st = p.getPlayerState?.();
   if (st !== 1 && st !== 3 && !p.userPaused) { p.mute(); p.playVideo(); }  // 1 = toistaa, 3 = puskuroi
 });
-window.onYouTubeIframeAPIReady = () => document.querySelectorAll(".cam iframe").forEach(f => {
+const initPlayers = () => window.YT?.Player && document.querySelectorAll(".cam iframe").forEach(f => {
   const p = new YT.Player(f, {events: {
     onReady: () => { players.push(p); p.mute(); p.playVideo(); },
     onStateChange: e => {
@@ -739,13 +777,37 @@ window.onYouTubeIframeAPIReady = () => document.querySelectorAll(".cam iframe").
     }
   }});
 });
+window.onYouTubeIframeAPIReady = initPlayers;
 const ytApi = document.createElement("script");
 ytApi.src = "https://www.youtube.com/iframe_api";
 document.head.append(ytApi);
 ["pointerup", "touchend", "keydown"].forEach(ev => addEventListener(ev, playAll, {passive: true}));
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && setTimeout(playAll, 500));
 
-load();
+// ---- Välilehdet: Levi / Ylläs. Valinta muistetaan (osoitteen #yllas tai selaimen muisti). ----
+function setResort(key) {
+  if (!RESORTS[key] || key === resort) return;
+  resort = key; R = RESORTS[key];
+  ({village: VILLAGE, summit: SUMMIT_ELE, lifts: LIFTS, opens: OPENS, cams: CAMS} = R);
+  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.resort === key));
+  document.title = R.page;
+  $("resortTitle").textContent = R.title;
+  $("resortSub").textContent = R.sub;
+  $("resortCredits").innerHTML = R.credits;
+  $("cbHours").textContent = `Klo ${LIFTS[1]} mittari näyttää päivän päättymisen CB:n. Kun rinteet ovat kiinni (klo ${LIFTS[1] + 1}–${OPENS}), mittari näyttää seuraavan aamun CB:n.`;
+  try { localStorage.setItem("resort", key); } catch {}
+  history.replaceState(null, "", key === "levi" ? location.pathname + location.search : "#" + key);
+  stop();
+  entries = []; sel = -1; nowIdx = -1; yrFog = {}; res = null; slopesData = null;
+  $("track").innerHTML = ""; $("scene").innerHTML = ""; $("slopes").hidden = true;
+  $("status").textContent = "Haetaan säätä…";
+  players = []; renderCams(); initPlayers();
+  load();
+}
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => setResort(b.dataset.resort));
+let saved = null; try { saved = localStorage.getItem("resort"); } catch {}
+setResort(RESORTS[location.hash.slice(1)] ? location.hash.slice(1) : RESORTS[saved] ? saved : "levi");
+addEventListener("hashchange", () => setResort(location.hash.slice(1) || "levi"));
 setInterval(load, 15 * 60 * 1000);
 </script>
 </body>
